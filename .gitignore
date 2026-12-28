@@ -20,3 +20,4 @@ env/
 # Local caches / logs
 *.log
 *cache*.json
+!.env.example
