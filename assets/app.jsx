@@ -1056,24 +1056,24 @@ function DashboardTop5Movers() {
       }}
       className="hover:bg-slate-900/70 cursor-pointer"
     >
-      <td className="px-2 py-1.5 text-slate-500 text-[10px]">{idx}</td>
-      <td className="px-2.5 py-1.5 font-sans font-semibold text-slate-100">{r.symbol}</td>
-      <td className="px-2 py-1.5 text-right text-slate-200">{fmtNum(r.ltp)}</td>
-      <td className={`px-2 py-1.5 text-right ${pos ? "text-emerald-400" : "text-rose-400"}`}>{fmtPct(r.pct_change)}</td>
-      <td className="px-2 py-1.5 text-right text-slate-100">{r.power_score ?? "—"}</td>
-      <td className="px-2 py-1.5 text-center">
+      <td className="px-2 py-0.5 text-slate-500 text-[10px] whitespace-nowrap">{idx}</td>
+      <td className="px-1.5 py-0.5 font-sans font-semibold text-slate-100 whitespace-nowrap">{r.symbol}</td>
+      <td className="px-2 py-0.5 text-right text-slate-200 whitespace-nowrap">{fmtNum(r.ltp)}</td>
+      <td className={`px-2 py-0.5 text-right ${pos ? "text-emerald-400" : "text-rose-400"} whitespace-nowrap`}>{fmtPct(r.pct_change)}</td>
+      <td className="px-2 py-0.5 text-right text-slate-100 whitespace-nowrap">{r.power_score ?? "—"}</td>
+      <td className="px-2 py-0.5 text-center whitespace-nowrap">
         <span style={r.power_cls === "REVERSAL UP" ? { backgroundColor: "#06b6d4", color: "#020617" } : r.power_cls === "REVERSAL DOWN" ? { backgroundColor: "#f59e0b", color: "#020617" } : undefined} className={`inline-block px-1.5 py-0.5 rounded text-[10px] tracking-tight whitespace-nowrap ${badgeStyle(r.power_cls)}`}>
           {r.power_cls || "—"}
         </span>
       </td>
-      <td className="px-2 py-1.5 text-center text-slate-200 tracking-wider">{r.trail || "•"}</td>
-      <td className="px-2.5 py-1.5 text-right text-sky-300">{r.first_seen || "—"}</td>
+      <td className="px-2 py-0.5 text-center text-slate-200 tracking-wider whitespace-nowrap">{r.trail || "•"}</td>
+      <td className="px-1.5 py-0.5 text-right text-sky-300 whitespace-nowrap">{r.first_seen || "—"}</td>
     </tr>
   );
 
   return (
     <div className="mt-2 rounded-xl border border-slate-800 bg-[#0C1422] overflow-hidden">
-      <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+      <div className="px-3 py-1 border-b border-slate-800 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h3 className="text-[11px] font-bold tracking-wide text-slate-100">F&O POWER MOVERS · TOP 5 BULLISH / TOP 5 BEARISH</h3>
           <span className="px-1.5 py-0.5 rounded bg-sky-600/30 text-sky-300 font-mono text-[10px] font-bold">Scan {data.scan_hhmm}</span>
@@ -1081,27 +1081,27 @@ function DashboardTop5Movers() {
         <span className="text-[10px] font-mono text-slate-400">Updated: {data.updated_at || "Live"}</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs">
+        <table className="w-full text-[11px] leading-tight">
           <thead className="bg-slate-900/80 text-slate-400 text-[10px]">
             <tr>
-              <th className="px-2 py-1.5 text-left">#</th>
-              <th className="px-2.5 py-1.5 text-left">Symbol</th>
-              <th className="px-2 py-1.5 text-right">LTP</th>
-              <th className="px-2 py-1.5 text-right">%</th>
-              <th className="px-2 py-1.5 text-right">Score</th>
-              <th className="px-2 py-1.5 text-center">Power</th>
-              <th className="px-2 py-1.5 text-center">Trail</th>
-              <th className="px-2.5 py-1.5 text-right">1st Seen</th>
+              <th className="px-2 py-0.5 text-left">#</th>
+              <th className="px-1.5 py-0.5 text-left">Symbol</th>
+              <th className="px-2 py-0.5 text-right">LTP</th>
+              <th className="px-2 py-0.5 text-right">%</th>
+              <th className="px-2 py-0.5 text-right">Score</th>
+              <th className="px-2 py-0.5 text-center">Power</th>
+              <th className="px-2 py-0.5 text-center">Trail</th>
+              <th className="px-1.5 py-0.5 text-right">1st Seen</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70 font-mono">
             {!data.bullish.length && !data.bearish.length ? (
-              <tr><td colSpan={8} className="px-3 py-5 text-center text-slate-500">Loading F&O movers...</td></tr>
+              <tr><td colSpan={8} className="px-2 py-5 text-center text-slate-500">Loading F&O movers...</td></tr>
             ) : (
               <>
                 {data.bullish.map((r, i) => renderRow(r, true, i + 1))}
                 <tr className="bg-slate-800/80">
-                  <td colSpan={8} className="px-3 py-1 text-[10px] font-sans font-bold tracking-wider text-rose-300">
+                  <td colSpan={8} className="px-2 py-0.5 text-[10px] font-sans font-bold tracking-wider text-rose-300">
                     ▼ TOP 5 BEARISH F&O
                   </td>
                 </tr>
@@ -1297,21 +1297,21 @@ function MoversTab() {
 
   const renderTable = (title, rows, pos) => (
     <div className="rounded-xl border border-slate-800 bg-[#0C1422] overflow-hidden">
-      <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+      <div className="px-4 py-1 border-b border-slate-800 flex items-center justify-between">
         <h3 className="text-xs font-bold tracking-wide text-slate-100">{title}</h3>
         <span className="text-[10px] font-mono text-slate-400">{rows.length} stocks</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs">
+        <table className="w-full text-[11px] leading-tight">
           <thead className="bg-slate-900/80 text-slate-400">
             <tr>
-              <th className="px-2.5 py-2 text-left">Symbol</th>
-              <th className="px-2 py-2 text-right">LTP</th>
-              <th className="px-2 py-2 text-right">%</th>
-              <th className="px-2 py-2 text-right">Score</th>
-              <th className="px-2 py-2 text-center">Power</th>
-              <th className="px-2 py-2 text-center">Trail</th>
-              <th className="px-2.5 py-2 text-right">1st Seen</th>
+              <th className="px-1.5 py-0.5 text-left">Symbol</th>
+              <th className="px-2 py-0.5 text-right">LTP</th>
+              <th className="px-2 py-0.5 text-right">%</th>
+              <th className="px-2 py-0.5 text-right">Score</th>
+              <th className="px-2 py-0.5 text-center">Power</th>
+              <th className="px-2 py-0.5 text-center">Trail</th>
+              <th className="px-1.5 py-0.5 text-right">1st Seen</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70 font-mono">
@@ -1328,17 +1328,17 @@ function MoversTab() {
                   }}
                   className="hover:bg-slate-900/70 cursor-pointer"
                 >
-                  <td className="px-2.5 py-2 font-sans font-semibold text-slate-100">{r.symbol}</td>
-                  <td className="px-2 py-2 text-right text-slate-200">{fmtNum(r.ltp)}</td>
-                  <td className={`px-2 py-2 text-right ${pos ? "text-emerald-400" : "text-rose-400"}`}>{fmtPct(r.pct_change)}</td>
-                  <td className="px-2 py-2 text-right text-slate-100">{r.power_score ?? "—"}</td>
-                  <td className="px-2 py-2 text-center">
+                  <td className="px-1.5 py-0.5 font-sans font-semibold text-slate-100 whitespace-nowrap">{r.symbol}</td>
+                  <td className="px-2 py-0.5 text-right text-slate-200 whitespace-nowrap">{fmtNum(r.ltp)}</td>
+                  <td className={`px-2 py-0.5 text-right ${pos ? "text-emerald-400" : "text-rose-400"} whitespace-nowrap`}>{fmtPct(r.pct_change)}</td>
+                  <td className="px-2 py-0.5 text-right text-slate-100 whitespace-nowrap">{r.power_score ?? "—"}</td>
+                  <td className="px-2 py-0.5 text-center whitespace-nowrap">
                     <span style={r.power_cls === "REVERSAL UP" ? { backgroundColor: "#06b6d4", color: "#020617" } : r.power_cls === "REVERSAL DOWN" ? { backgroundColor: "#f59e0b", color: "#020617" } : undefined} className={`inline-block px-1.5 py-0.5 rounded text-[10px] tracking-tight whitespace-nowrap ${badgeStyle(r.power_cls)}`}>
                       {r.power_cls || "—"}
                     </span>
                   </td>
-                  <td className="px-2 py-2 text-center text-slate-200 tracking-wider">{r.trail || "•"}</td>
-                  <td className="px-2.5 py-2 text-right text-sky-300">{r.first_seen || "—"}</td>
+                  <td className="px-2 py-0.5 text-center text-slate-200 tracking-wider whitespace-nowrap">{r.trail || "•"}</td>
+                  <td className="px-1.5 py-0.5 text-right text-sky-300 whitespace-nowrap">{r.first_seen || "—"}</td>
                 </tr>
               ))
             )}
@@ -1349,9 +1349,9 @@ function MoversTab() {
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-1">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           <span className="px-2 py-0.5 rounded bg-sky-600/30 text-sky-300 font-bold">Scan {payload?.scan_hhmm || "—"}</span>
           <span className="text-emerald-400 font-semibold">Bull {nBull}</span>
           <span className="text-rose-400 font-semibold">Bear {nBear}</span>
@@ -1372,14 +1372,14 @@ function MoversTab() {
             type="button"
             onClick={() => load(1)}
             disabled={loading}
-            className="px-3 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs text-slate-100"
+            className="px-3 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-100"
           >
             {loading ? "Refreshing..." : "Refresh F&O Movers"}
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
         {renderTable("TOP 10 BULLISH F&O", payload?.bullish || [], true)}
         {renderTable("TOP 10 BEARISH F&O", payload?.bearish || [], false)}
       </div>

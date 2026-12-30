@@ -251,15 +251,15 @@ tailwind.config={theme:{extend:{colors:{ink:"#06090F",panel:"#0D131F",line:"#1E2
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 5px;
+  padding: 7px 10px;
   border-radius: 10px;
   background: linear-gradient(180deg, rgba(15,23,42,0.92), rgba(9,14,26,0.96));
   border: 1px solid rgba(51,65,85,0.65);
   text-decoration: none;
   color: #e2e8f0;
   transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
-  min-height: 92px;
+  min-height: 64px;
 }
 .ge-news-card:hover {
   border-color: rgba(56,189,248,0.65);
@@ -267,16 +267,135 @@ tailwind.config={theme:{extend:{colors:{ink:"#06090F",panel:"#0D131F",line:"#1E2
   box-shadow: 0 8px 20px rgba(2,132,199,0.18);
 }
 .ge-news-title {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
-  line-height: 1.42;
+  line-height: 1.3;
   color: #f1f5f9;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 </style>
+<style id="ge-movers-ultra-compact">
+.ge-uc-movers-root {
+  padding-top: 8px !important;
+  padding-bottom: 6px !important;
+  gap: 8px !important;
+}
+.ge-uc-scanbar {
+  padding: 6px 12px !important;
+  margin-top: 0 !important;
+  margin-bottom: 8px !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+}
+.ge-uc-scanbar button {
+  padding: 3px 10px !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+.ge-uc-movers-grid {
+  gap: 10px !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+.ge-uc-movers-card {
+  margin: 0 !important;
+}
+.ge-uc-movers-card > div:first-child {
+  padding: 6px 10px !important;
+  min-height: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+}
+.ge-uc-movers-card > div:nth-child(2) {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.ge-uc-movers-card table {
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  border-collapse: collapse !important;
+}
+.ge-uc-movers-card thead th {
+  padding: 5px 8px !important;
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+  height: auto !important;
+}
+.ge-uc-movers-card tbody tr {
+  height: 26px !important;
+}
+.ge-uc-movers-card tbody td {
+  padding: 3px 8px !important;
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  height: 26px !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+}
+.ge-uc-movers-card tbody td span {
+  padding: 2px 6px !important;
+  font-size: 9.5px !important;
+  line-height: 1.15 !important;
+  vertical-align: middle !important;
+}
+#geFnoMarketNewsCard {
+  left: 16px !important;
+  right: 16px !important;
+  bottom: 50px !important;
+  padding: 10px 14px !important;
+  border-radius: 10px !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
+  box-sizing: border-box !important;
+}
+#geFnoMarketNewsCard > div:first-child {
+  padding-bottom: 7px !important;
+  margin-bottom: 9px !important;
+  flex-shrink: 0 !important;
+}
+#geFnoMarketNewsCard > div:nth-child(2) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  gap: 10px !important;
+  grid-auto-rows: minmax(0, 1fr) !important;
+}
+#geFnoMarketNewsCard .ge-news-card {
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 10px 12px !important;
+  gap: 6px !important;
+  border-radius: 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+}
+#geFnoMarketNewsCard .ge-news-card > div:first-child {
+  line-height: 1.15 !important;
+  flex-shrink: 0 !important;
+}
+#geFnoMarketNewsCard .ge-news-card > div:first-child span {
+  font-size: 9.5px !important;
+  padding: 2px 6px !important;
+  line-height: 1.15 !important;
+}
+#geFnoMarketNewsCard .ge-news-title {
+  font-size: 12.5px !important;
+  line-height: 1.38 !important;
+  -webkit-line-clamp: 3 !important;
+  margin: auto 0 !important;
+}
+#geFnoMarketNewsCard .ge-news-card > div:last-child {
+  font-size: 10.5px !important;
+  line-height: 1.15 !important;
+  flex-shrink: 0 !important;
+}
+</style>
+
+
 
 
 
@@ -3054,11 +3173,15 @@ active.push(adxChart);
 
     if (leftRail) {
       leftRail.classList.remove("hidden");
-      [idxCard, pcrCard, retCard, fnoCard].forEach((card) => {
+      [idxCard, pcrCard, retCard].forEach((card) => {
         if (card && card !== leftRail && !card.contains(leftRail) && card.parentElement !== leftRail) {
           leftRail.appendChild(card);
         }
       });
+    }
+
+    if (rightRail && rightRail !== leftRail && fnoCard && fnoCard !== rightRail && !fnoCard.contains(rightRail) && fnoCard.parentElement !== rightRail) {
+      rightRail.appendChild(fnoCard);
     }
 
     const targetRail = (rightRail && rightRail !== leftRail && rightRail.offsetParent !== null) ? rightRail : leftRail;
@@ -3776,7 +3899,7 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
 
   function renderCard(card) {
     var meta = lastSource ? esc(lastSource) + " · Auto-refresh 2m" : "Connecting live feed…";
-    var header = '<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(30,41,59,0.9);">'
+    var header = '<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid rgba(30,41,59,0.9);">'
       + '<div style="display:flex;align-items:center;gap:8px;">'
       + '<span style="width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;animation:geLiveDotPulse 1.6s ease-in-out infinite;"></span>'
       + '<span style="font-size:12px;font-weight:800;letter-spacing:.08em;color:#f8fafc;">LIVE MARKET WIRE</span>'
@@ -3791,7 +3914,7 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
         + (loading ? "Loading live market headlines…" : "No live headlines available right now. Will retry automatically.")
         + '</div>';
     } else {
-      body = '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;">'
+      body = '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">'
         + cachedItems.slice(0, 8).map(function (n) {
             var age = fmtAge(n.pubDate);
             var inner = '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">'
@@ -3830,6 +3953,70 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
       });
   }
 
+  function positionNewsCard(card) {
+    if (!card) return;
+    var maxBottom = 0;
+    var gridEl = null;
+    var tables = document.querySelectorAll("table");
+    for (var i = 0; i < tables.length; i++) {
+      var tbl = tables[i];
+      if (card.contains(tbl)) continue;
+      // Walk up to the outermost individual table card (contains Bullish OR Bearish, not both)
+      var el = tbl;
+      var cardEl = null;
+      while (el && el !== document.body) {
+        var t = el.textContent || "";
+        var hb = t.indexOf("TOP 10 BULLISH F&O") !== -1;
+        var hs = t.indexOf("TOP 10 BEARISH F&O") !== -1;
+        if (hb && hs) {
+          gridEl = el;
+          break;
+        }
+        if (hb || hs) cardEl = el;
+        el = el.parentElement;
+      }
+      if (cardEl) cardEl.classList.add("ge-uc-movers-card");
+    }
+    if (gridEl) {
+      gridEl.classList.add("ge-uc-movers-grid");
+      var prev = gridEl.previousElementSibling;
+      if (prev) {
+        var pt = prev.textContent || "";
+        if (pt.indexOf("Universe:") !== -1 || pt.indexOf("Refresh F&O Movers") !== -1) {
+          prev.classList.add("ge-uc-scanbar");
+        }
+      }
+      if (gridEl.parentElement && gridEl.parentElement !== document.body) {
+        gridEl.parentElement.classList.add("ge-uc-movers-root");
+      }
+    }
+    // Measure card bottoms AFTER compact classes apply
+    var cards = document.querySelectorAll(".ge-uc-movers-card");
+    for (var j = 0; j < cards.length; j++) {
+      var r = cards[j].getBoundingClientRect();
+      if (r.width > 120 && r.height > 40 && r.bottom > maxBottom) {
+        maxBottom = r.bottom;
+      }
+    }
+    var rawTop = maxBottom > 0 ? Math.round(maxBottom + 8) : 340;
+    var maxAllowed = Math.max(200, window.innerHeight - 140);
+    var nextTop = Math.max(200, Math.min(rawTop, maxAllowed));
+    var topStr = nextTop + "px";
+    if (card.style.top !== topStr) {
+      card.style.top = topStr;
+    }
+  }
+
+  if (!window.__geUcNewsListeners) {
+    window.__geUcNewsListeners = true;
+    var _geUcReposition = function () {
+      var c = document.getElementById("geFnoMarketNewsCard");
+      if (c && c.style.display !== "none") positionNewsCard(c);
+    };
+    window.addEventListener("resize", _geUcReposition, { passive: true });
+    window.addEventListener("scroll", _geUcReposition, { passive: true });
+  }
+
   function syncNavAndNews() {
     var txt = document.body.innerText || "";
     var onFno = txt.indexOf("TOP 10 BULLISH F&O") !== -1 && txt.indexOf("TOP 10 BEARISH F&O") !== -1;
@@ -3858,11 +4045,16 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
       card = document.createElement("div");
       card.id = "geFnoMarketNewsCard";
       // Position cleanly in the open space right below the F&O tables, leaving room for CLOSE IN badge
-      card.style.cssText = "position:fixed;left:16px;right:16px;top:520px;bottom:48px;overflow-y:auto;z-index:20;background:linear-gradient(180deg,rgba(10,16,28,0.97),rgba(6,10,19,0.98));border:1px solid rgba(51,65,85,0.75);border-radius:12px;padding:12px 16px;box-shadow:0 12px 32px rgba(0,0,0,0.55);";
+      card.style.cssText = "position:fixed;left:16px;right:16px;top:410px;bottom:44px;overflow-y:auto;z-index:20;background:linear-gradient(180deg,rgba(10,16,28,0.97),rgba(6,10,19,0.98));border:1px solid rgba(51,65,85,0.75);border-radius:12px;padding:8px 12px;box-shadow:0 12px 32px rgba(0,0,0,0.55);";
+      card.style.display = "flex";
       document.body.appendChild(card);
+      positionNewsCard(card);
       renderCard(card);
     } else {
-      card.style.display = "block";
+      var _geWasHidden = (card.style.display === "none");
+      card.style.display = "flex";
+      positionNewsCard(card);
+      if (_geWasHidden) card.scrollTop = 0;
     }
     var tables = Array.from(document.querySelectorAll("table")).filter(function (t) {
       var r = t.getBoundingClientRect();
@@ -3896,8 +4088,8 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
   const COLS = [
     { key: "symbol", label: "Symbol", align: "left" },
     { key: "price", label: "Price", align: "right" },
-    { key: "ema20", label: "EMA20", align: "right" },
-    { key: "ema50", label: "EMA50", align: "right" },
+    { key: "ema20", label: "MA20", align: "right" },
+    { key: "ema50", label: "MA50", align: "right" },
     { key: "gapPct", label: "Gap %", align: "right" },
     { key: "volRatio", label: "Vol Ratio", align: "right" },
     { key: "adx14", label: "ADX14", align: "right" },
@@ -3907,8 +4099,6 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
     { key: "stop", label: "Stop", align: "right" },
     { key: "target2R", label: "2R Target", align: "right" },
     { key: "lotSize", label: "Lot Size", align: "right" },
-    { key: "margin", label: "Margin", align: "right" },
-    { key: "qty", label: "Qty", align: "right" },
     { key: "status", label: "Status", align: "center" },
     { key: "signalTime", label: "Signal Time", align: "center" }
   ];
@@ -4063,8 +4253,6 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
         <td style="padding:7px 8px;text-align:right;color:#f87171;">${fmt(r.stop)}</td>
         <td style="padding:7px 8px;text-align:right;color:#34d399;">${fmt(r.target2R)}</td>
         <td style="padding:7px 8px;text-align:right;">${r.lotSize ?? "—"}</td>
-        <td style="padding:7px 8px;text-align:right;">${r.margin ?? "N/A"}</td>
-        <td style="padding:7px 8px;text-align:right;font-weight:600;">${r.qty}</td>
         <td style="padding:7px 8px;text-align:center;">${r.status}</td>
         <td style="padding:7px 8px;text-align:center;color:#94a3b8;">${r.signalTime}</td>
       </tr>
@@ -4721,4 +4909,598 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
 })();
 </script>
 
+
+<style id="ge-top-flash-style">
+@keyframes geTfDotBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+@keyframes geTfSlideIn {
+  from { opacity: 0.2; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#geTopFlashBar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  line-height: 28px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  width: 100%;
+  background: linear-gradient(90deg, rgba(8,14,26,0.98), rgba(12,20,34,0.98), rgba(8,14,26,0.98));
+  border-bottom: 1px solid rgba(51,65,85,0.85);
+  color: #e2e8f0;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  white-space: nowrap;
+  z-index: 35;
+}
+#geTopFlashBar.ge-tf-fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
+}
+#geTopFlashBar.ge-tf-hot {
+  border-bottom-color: rgba(244,63,94,0.7);
+  background: linear-gradient(90deg, rgba(24,10,18,0.98), rgba(12,20,34,0.98), rgba(8,14,26,0.98));
+}
+.ge-tf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 0 7px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: rgba(56,189,248,0.14);
+  color: #7dd3fc;
+  border: 1px solid rgba(56,189,248,0.45);
+}
+#geTopFlashBar.ge-tf-hot .ge-tf-pill {
+  background: rgba(244,63,94,0.2);
+  color: #fda4af;
+  border-color: rgba(244,63,94,0.6);
+}
+.ge-tf-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+  animation: geTfDotBlink 1.3s ease-in-out infinite;
+}
+#geTopFlashBar.ge-tf-hot .ge-tf-dot {
+  background: #fb7185;
+  box-shadow: 0 0 6px #fb7185;
+}
+.ge-tf-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  color: inherit;
+  overflow: hidden;
+  animation: geTfSlideIn 0.25s ease-out;
+}
+.ge-tf-link:hover .ge-tf-headline {
+  color: #7dd3fc;
+}
+.ge-tf-tag {
+  flex-shrink: 0;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 0 5px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 4px;
+}
+.ge-tf-headline {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f1f5f9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+.ge-tf-right {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ge-tf-meta {
+  font-size: 10px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.ge-tf-src {
+  font-size: 10px;
+  color: #64748b;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ge-tf-btn {
+  background: rgba(15,23,42,0.95);
+  border: 1px solid rgba(51,65,85,0.85);
+  color: #cbd5e1;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+.ge-tf-btn:hover {
+  border-color: #38bdf8;
+  color: #f8fafc;
+}
+.ge-tf-count {
+  font-size: 9.5px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .ge-tf-src { display: none; }
+}
+</style>
+
+<script id="ge-top-flash-news">
+(function () {
+  var BAR_H = 28;
+  var ROTATE_MS = 6000;
+  var FETCH_MS = 120000;
+
+  var state = {
+    raw: [],
+    source: "",
+    lastFetch: 0,
+    loading: false,
+    items: [],
+    idx: 0,
+    hover: false,
+    closed: false,
+    ptApplied: false,
+    origBodyPtStyle: "",
+    origBodyPtPx: 0
+  };
+
+  var barEl = null;
+
+  var RE_MACRO = /\b(rbi|fed|federal reserve|fomc|rate cut|rate hike|repo|inflation|cpi|gdp|tariff|trump|sebi|budget|fiscal|gst|crude|brent|oil|rupee|inr|dollar|fii|dii|nifty|sensex|bank\s*nifty|vix|dow|nasdaq|war|iran|israel|china|crash|plunge|surge|rally|halt|circuit|policy|yield|bond|recession|macro)\b/i;
+  var RE_STOCK = /\b(q[1-4]|results|earnings|profit|loss|revenue|guidance|deal|block deal|stake|acqui\w*|merger|ipo|dividend|bonus|split|buyback|upgrade|downgrade|target|order|contract|usfda|fda|promoter|pledge|default|ban|penalty|brokerage|motilal|jefferies|clsa|morgan|goldman|axis|icici|hdfc|tcs|infosys|reliance|sbi)\b/i;
+  var RE_URGENT = /\b(crash|plunge|surge|rally|halt|circuit|rbi|fed|fomc|rate cut|rate hike|tariff|war|sebi|ban|default|budget|shock|breaking)\b/i;
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  function safeColor(c) {
+    return /^#[0-9a-fA-F]{3,8}$/.test(String(c || "")) ? String(c) : "#38bdf8";
+  }
+
+  function safeUrl(u) {
+    return /^https?:\/\//i.test(String(u || "")) ? String(u) : "";
+  }
+
+  function fmtAge(pub) {
+    if (!pub) return "";
+    var d = new Date(pub);
+    if (isNaN(d.getTime())) return "";
+    var mins = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+    if (mins < 1) return "Just now";
+    if (mins < 60) return mins + "m ago";
+    var hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + "h ago";
+    return Math.floor(hrs / 24) + "d ago";
+  }
+
+  function ageHours(pub) {
+    if (!pub) return 99;
+    var d = new Date(pub);
+    if (isNaN(d.getTime())) return 99;
+    return Math.max(0, (Date.now() - d.getTime()) / 3600000);
+  }
+
+  function scoreItem(item) {
+    var title = String(item.title || "");
+    var tag = String(item.tag || "").toUpperCase();
+    var txt = tag + " " + title;
+    var macroHits = (txt.match(RE_MACRO) ? 3 : 0) + (/(INDEX|POLICY|SEBI|MACRO|RBI|GLOBAL|ECON|F&O)/.test(tag) ? 3 : 0);
+    var stockHits = (txt.match(RE_STOCK) ? 3 : 0) + (/(STOCK|EARNING|RESULT|DEAL|SECTOR|CORP|IPO)/.test(tag) ? 2.5 : 0);
+    var urgent = RE_URGENT.test(title) ? 3 : 0;
+    var hrs = ageHours(item.pubDate);
+    var recency = hrs <= 2 ? 4 : hrs <= 6 ? 2.5 : hrs <= 12 ? 1.5 : hrs <= 24 ? 0.5 : 0;
+    var total = macroHits + stockHits + urgent + recency;
+    return { item: item, hrs: hrs, total: total, isHigh: total >= 6.5 || urgent > 0 };
+  }
+
+  function rebuildQueue() {
+    state.items = state.raw
+      .map(scoreItem)
+      .filter(function (x) { return x.item && x.item.title; })
+      .sort(function (a, b) { return b.total - a.total || a.hrs - b.hrs; });
+    state.idx = state.items.length ? (state.idx % state.items.length) : 0;
+  }
+
+  function fetchNews() {
+    var now = Date.now();
+    if (state.loading || (state.raw.length && now - state.lastFetch < FETCH_MS)) return;
+    state.loading = true;
+    state.lastFetch = now;
+    fetch("/api/market-news?limit=8")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data && Array.isArray(data.items) && data.items.length) {
+          state.raw = data.items;
+          state.source = data.source || "Live Feed";
+          rebuildQueue();
+        }
+      })
+      .catch(function () {})
+      .finally(function () {
+        state.loading = false;
+        renderBar();
+      });
+  }
+
+  function applyBodyPt() {
+    if (state.ptApplied) return;
+    state.origBodyPtStyle = document.body.style.paddingTop;
+    state.origBodyPtPx = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+    document.body.style.paddingTop = (state.origBodyPtPx + BAR_H) + "px";
+    state.ptApplied = true;
+  }
+
+  function restoreBodyPt() {
+    if (!state.ptApplied) return;
+    document.body.style.paddingTop = state.origBodyPtStyle;
+    state.ptApplied = false;
+  }
+
+  function findTopBar() {
+    var cands = document.querySelectorAll("div, nav, header");
+    var best = null;
+    var bestArea = Infinity;
+    for (var i = 0; i < cands.length; i++) {
+      var el = cands[i];
+      if (el.id === "geTopFlashBar" || el.closest("#geTopFlashBar, #geFnoMarketNewsCard, #geGoldenPanel")) continue;
+      var r = el.getBoundingClientRect();
+      if (r.height < 26 || r.height > 88 || r.width < window.innerWidth * 0.65) continue;
+      if (r.top < -6 || r.top > 40) continue;
+      var t = el.textContent || "";
+      if (t.indexOf("Back / Home") === -1 || t.indexOf("F&O Movers") === -1 || t.indexOf("Crossover Screener") === -1) continue;
+      var area = r.width * r.height;
+      if (area < bestArea) {
+        bestArea = area;
+        best = el;
+      }
+    }
+    return best;
+  }
+
+  function ensureBar() {
+    if (barEl) return barEl;
+    var bar = document.createElement("div");
+    bar.id = "geTopFlashBar";
+    bar.addEventListener("mouseenter", function () { state.hover = true; });
+    bar.addEventListener("mouseleave", function () { state.hover = false; });
+    bar.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-tf-act]");
+      if (!btn) return;
+      var act = btn.getAttribute("data-tf-act");
+      e.preventDefault();
+      e.stopPropagation();
+      if (act === "close") {
+        state.closed = true;
+        bar.style.display = "none";
+        restoreBodyPt();
+      } else if (act === "prev" && state.items.length) {
+        state.idx = (state.idx - 1 + state.items.length) % state.items.length;
+        renderBar();
+      } else if (act === "next" && state.items.length) {
+        state.idx = (state.idx + 1) % state.items.length;
+        renderBar();
+      }
+    });
+    barEl = bar;
+    return bar;
+  }
+
+  function renderBar() {
+    var bar = ensureBar();
+    var current = state.items.length ? state.items[state.idx % state.items.length] : null;
+    if (current && current.isHigh) bar.classList.add("ge-tf-hot");
+    else bar.classList.remove("ge-tf-hot");
+
+    var pillLabel = (current && current.isHigh) ? "HIGH IMPACT" : "FLASH";
+    var countTxt = state.items.length ? ((state.idx % state.items.length) + 1) + "/" + state.items.length : "—";
+
+    var midHtml;
+    var ageTxt = "";
+    var srcTxt = "";
+    if (!current) {
+      midHtml = '<span class="ge-tf-link"><span class="ge-tf-headline" style="color:#94a3b8;font-weight:500;">'
+        + (state.loading ? "Loading latest market-impact headlines…" : "Waiting for live market headlines…")
+        + '</span></span>';
+    } else {
+      var n = current.item;
+      var col = safeColor(n.color);
+      var url = safeUrl(n.link);
+      ageTxt = fmtAge(n.pubDate);
+      srcTxt = n.source || state.source || "";
+      var inner = '<span class="ge-tf-tag" style="color:' + col + ';border:1px solid ' + col + '66;background:' + col + '18;">'
+        + esc(n.tag || "MARKET") + '</span>'
+        + '<span class="ge-tf-headline" title="' + esc(n.title) + '">' + esc(n.title) + '</span>';
+      midHtml = url
+        ? '<a class="ge-tf-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>'
+        : '<div class="ge-tf-link">' + inner + '</div>';
+    }
+
+    bar.innerHTML =
+      '<span class="ge-tf-pill"><span class="ge-tf-dot"></span>' + pillLabel + '</span>'
+      + midHtml
+      + '<span class="ge-tf-right">'
+      + (ageTxt ? '<span class="ge-tf-meta">' + esc(ageTxt) + '</span>' : '')
+      + (srcTxt ? '<span class="ge-tf-src">' + esc(srcTxt) + '</span>' : '')
+      + '<button type="button" class="ge-tf-btn" data-tf-act="prev" title="Previous">&#8249;</button>'
+      + '<span class="ge-tf-count">' + countTxt + '</span>'
+      + '<button type="button" class="ge-tf-btn" data-tf-act="next" title="Next">&#8250;</button>'
+      + '<button type="button" class="ge-tf-btn" data-tf-act="close" title="Hide bar">&times;</button>'
+      + '</span>';
+  }
+
+  function sync() {
+    var bar = ensureBar();
+    if (state.closed) {
+      bar.style.display = "none";
+      restoreBodyPt();
+      return;
+    }
+
+    var topBar = findTopBar();
+    if (!topBar) {
+      bar.style.display = "none";
+      restoreBodyPt();
+      return;
+    }
+
+    var cs = getComputedStyle(topBar);
+    var r = topBar.getBoundingClientRect();
+
+    if (cs.position !== "fixed" && topBar.parentElement === document.body) {
+      restoreBodyPt();
+      bar.classList.remove("ge-tf-fixed");
+      bar.style.top = "";
+      if (topBar.nextElementSibling !== bar) {
+        topBar.insertAdjacentElement("afterend", bar);
+      }
+      bar.style.display = "flex";
+    } else {
+      if (bar.parentElement !== document.body) {
+        document.body.appendChild(bar);
+      }
+      bar.classList.add("ge-tf-fixed");
+      bar.style.top = Math.max(0, Math.round(r.bottom)) + "px";
+      bar.style.display = "flex";
+      if (cs.position === "fixed") applyBodyPt();
+      else restoreBodyPt();
+    }
+
+    if (!bar.innerHTML || !state.raw.length) {
+      fetchNews();
+      renderBar();
+    }
+  }
+
+  setInterval(function () {
+    if (state.closed || state.hover || state.items.length < 2) return;
+    state.idx = (state.idx + 1) % state.items.length;
+    renderBar();
+  }, ROTATE_MS);
+
+  setInterval(function () {
+    if (!state.closed) fetchNews();
+  }, 30000);
+
+  setInterval(sync, 1000);
+  window.addEventListener("resize", sync, { passive: true });
+  setTimeout(sync, 300);
+})();
+</script>
+
+
+<style id="ge-text-scale-boost">
+/* Gentle ~1-1.5px readability boost; leaves top flash bar & fitted F&O Movers/News intact */
+.text-\[8px\]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 9.5px !important; }
+.text-\[9px\]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 10.5px !important; }
+.text-\[9\.5px\]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 11px !important; }
+.text-\[10px\]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 11.5px !important; }
+.text-\[10\.5px\]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 12px !important; }
+.text-\[11px\]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 12.5px !important; }
+.text-\[11\.5px\]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 13px !important; }
+.text-xs:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 13px !important; line-height: 1.3 !important; }
+.text-sm:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 14.5px !important; line-height: 1.35 !important; }
+
+[style*="font-size:8px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 9.5px !important; }
+[style*="font-size:9px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 10.5px !important; }
+[style*="font-size:9.5px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 11px !important; }
+[style*="font-size:10px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 11.5px !important; }
+[style*="font-size:10.5px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 12px !important; }
+[style*="font-size:11px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 12.5px !important; }
+[style*="font-size:11.5px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 13px !important; }
+[style*="font-size:12px"]:not(#geTopFlashBar *):not(.ge-uc-movers-card *):not(#geFnoMarketNewsCard *) { font-size: 13px !important; }
+</style>
+
+
+
+<style id="ge-auto-fit-viewport">
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* Fluid 3-column desktop grid */
+main div:has(> aside):has(> section) {
+  display: grid !important;
+  grid-template-columns: minmax(195px, 230px) minmax(0, 1fr) minmax(260px, 325px) !important;
+  gap: 8px !important;
+  align-items: start !important;
+  width: 100% !important;
+}
+main div:has(> aside):has(> section) > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+/* Instrument cards auto-wrap cleanly (5 cols on wide, fewer on smaller) */
+main section > div:first-child {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+  gap: 6px !important;
+  margin-bottom: 6px !important;
+}
+
+/* Tighten vertical density on standard 100% desktop/laptop screens so everything fits in 1 screen */
+@media (min-width: 1280px) {
+  header {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+  main {
+    padding: 6px 10px 8px !important;
+  }
+  main div:has(> aside):has(> section) > aside {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 5px !important;
+  }
+  main div:has(> aside):has(> section) > aside > div {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding: 6px 9px !important;
+  }
+  #geGlobalMarketsCard {
+    padding: 7px 9px !important;
+    margin-bottom: 0 !important;
+  }
+  #geGlobalMarketsCard > div > div[style*="margin-bottom:4px"] {
+    padding: 4px 7px !important;
+    margin-bottom: 3px !important;
+  }
+  main section > div:first-child > div {
+    padding: 6px 8px !important;
+  }
+  main section table th,
+  main section table td {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
+    line-height: 1.2 !important;
+  }
+}
+
+/* Extra compact vertical squeeze on shorter laptop viewports (<= 820px tall) */
+@media (min-width: 1280px) and (max-height: 820px) {
+  main {
+    padding: 4px 8px 6px !important;
+  }
+  main div:has(> aside):has(> section) > aside:last-of-type {
+    padding-bottom: 44px !important;
+  }
+  main div:has(> aside):has(> section) > aside > div {
+    padding: 5px 8px !important;
+  }
+  #geGlobalMarketsCard > div > div[style*="margin-bottom:4px"] {
+    padding: 3px 6px !important;
+    margin-bottom: 2px !important;
+  }
+  main section table th,
+  main section table td {
+    padding-top: 1.5px !important;
+    padding-bottom: 1.5px !important;
+  }
+}
+
+/* Large external monitors (>= 1600px) */
+@media (min-width: 1600px) {
+  main div:has(> aside):has(> section) {
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(300px, 370px) !important;
+    gap: 10px !important;
+  }
+}
+
+/* Laptop / tablet (768px - 1279px) */
+@media (max-width: 1279px) {
+  main {
+    padding: 8px 10px 48px !important;
+  }
+  main div:has(> aside):has(> section) {
+    grid-template-columns: minmax(190px, 220px) minmax(0, 1fr) !important;
+  }
+  main div:has(> aside):has(> section) > aside:last-of-type {
+    grid-column: 1 / -1 !important;
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)) !important;
+    gap: 8px !important;
+  }
+  #geFnoMarketNewsCard > div:nth-child(2) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Mobile / narrow screens (<= 767px) */
+@media (max-width: 767px) {
+  main {
+    padding: 6px 8px 64px !important;
+  }
+  main div:has(> aside):has(> section) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  main div:has(> aside):has(> section) > aside:last-of-type {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  main section > div:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .ge-uc-movers-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #geFnoMarketNewsCard {
+    position: relative !important;
+    top: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
+    margin: 8px 8px 60px !important;
+    height: auto !important;
+  }
+  #geFnoMarketNewsCard > div:nth-child(2) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Keep tables horizontally scrollable inside their own card on narrow screens */
+.overflow-x-auto,
+.ge-uc-movers-card > div:nth-child(2) {
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+</style>
 </body></html>
