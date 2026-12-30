@@ -1,0 +1,68 @@
+# GOD-EYES: build image in Azure Container Registry, then deploy to App Service (Production, with approval)
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest        # or: name: 'your self-hosted pool'
+
+variables:
+  serviceConnection: godeyes-azure      # Project settings > Service connections
+  acrName: godeyesacr0042               # your ACR name (lowercase, no dashes, globally unique)
+  resourceGroup: godeyes-prod-rg
+  webAppName: godeyes-manita-prod       # your web app name
+  imageRepo: godeyes
+
+stages:
+  - stage: Build
+    jobs:
+      - job: BuildImage
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '3.12'
+
+          - script: |
+              python -m py_compile server.py screener_config.py screener_engine.py
+            displayName: Syntax check
+
+          - script: |
+              pip install pytest
+              pytest tests -q
+            displayName: Unit tests (tests folder)
+
+          - task: AzureCLI@2
+            displayName: Build and push image to ACR
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az acr build -r $(acrName) -t $(imageRepo):$(Build.BuildId) -t $(imageRepo):latest .
+
+  - stage: Production
+    dependsOn: Build
+    jobs:
+      - deployment: Deploy
+        environment: Production          # add an Approval check on this environment
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureWebApp@1
+                  displayName: Deploy image to App Service
+                  inputs:
+                    azureSubscription: $(serviceConnection)
+                    appType: webAppContainer
+                    appName: $(webAppName)
+                    resourceGroupName: $(resourceGroup)
+                    containers: $(acrName).azurecr.io/$(imageRepo):$(Build.BuildId)
+
+                - script: |
+                    sleep 40
+                    code=$(curl -s -o /dev/null -w "%{http_code}" --retry 5 --retry-delay 10 https://$(webAppName).azurewebsites.net/)
+                    echo "HTTP $code"
+                    # 200 = open, 302/401 = sign-in page (login is switched on) -> app is up
+                    case "$code" in 200|301|302|401) exit 0;; *) exit 1;; esac
+                  displayName: Smoke test

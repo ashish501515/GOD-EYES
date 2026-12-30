@@ -1,0 +1,50 @@
+# Daily Upstox token refresh -> stored in the Azure web app settings (no files, no .env)
+# Runs Mon-Fri 08:00 IST (= 02:30 UTC), before the market opens.
+trigger: none
+
+schedules:
+  - cron: "30 2 * * 1-5"
+    displayName: Weekday 8 AM IST token refresh
+    branches:
+      include:
+        - main
+    always: true
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  serviceConnection: godeyes-azure
+  resourceGroup: godeyes-prod-rg
+  webAppName: godeyes-manita-prod
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: '3.12'
+
+  - script: pip install upstox-totp
+    displayName: Install upstox-totp
+
+  - task: AzureCLI@2
+    displayName: Get token and update the web app
+    inputs:
+      azureSubscription: $(serviceConnection)
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set +x
+        TOKEN=$(python refresh_token.py)
+        if [ -z "$TOKEN" ]; then echo "No token returned"; exit 1; fi
+        az webapp config appsettings set -g $(resourceGroup) -n $(webAppName) \
+          --settings UPSTOX_ACCESS_TOKEN="$TOKEN" -o none
+        echo "Token updated in app settings (value not printed)."
+    env:
+      # secret pipeline variables; names must match what the upstox-totp package expects
+      UPSTOX_USERNAME: $(UPSTOX_USERNAME)
+      UPSTOX_PASSWORD: $(UPSTOX_PASSWORD)
+      UPSTOX_PIN_CODE: $(UPSTOX_PIN_CODE)
+      UPSTOX_TOTP_SECRET: $(UPSTOX_TOTP_SECRET)
+      UPSTOX_CLIENT_ID: $(UPSTOX_CLIENT_ID)
+      UPSTOX_CLIENT_SECRET: $(UPSTOX_CLIENT_SECRET)
+      UPSTOX_REDIRECT_URI: $(UPSTOX_REDIRECT_URI)
