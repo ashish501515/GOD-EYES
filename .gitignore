@@ -1,1 +1,14 @@
 upstox_token.txt
+
+# Secrets
+upstox_token.txt
+.env
+.env.*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Logs
+*.log
