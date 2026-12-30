@@ -535,19 +535,21 @@ def _find_recent_cross(
     lookback: int,
     direction: str = "golden",
 ) -> Optional[int]:
-    """Return index (in ema arrays) of most recent cross within `lookback` bars, else None."""
-    n = len(ema_fast)
-    if n < 2 or len(ema_slow) < n:
+    """Compare aligned tails of fast and slow arrays; return offset from end (0 = latest bar), else None."""
+    n = min(len(ema_fast), len(ema_slow))
+    if n < 2:
         return None
-    start = max(1, n - max(1, int(lookback)))
-    for idx in range(n - 1, start - 1, -1):
+    f = ema_fast[-n:]
+    s = ema_slow[-n:]
+    for back in range(0, min(max(1, int(lookback)), n - 1)):
+        idx = n - 1 - back
         crossed = (
-            is_golden_cross(ema_fast[idx - 1], ema_slow[idx - 1], ema_fast[idx], ema_slow[idx])
+            is_golden_cross(f[idx - 1], s[idx - 1], f[idx], s[idx])
             if direction == "golden"
-            else is_death_cross(ema_fast[idx - 1], ema_slow[idx - 1], ema_fast[idx], ema_slow[idx])
+            else is_death_cross(f[idx - 1], s[idx - 1], f[idx], s[idx])
         )
         if crossed:
-            return idx
+            return back
     return None
 
 
@@ -802,25 +804,30 @@ def evaluate_intraday_all(
         return res
 
     raw_ts = str(last.get("time", last.get("date", "")))
-    if not _in_intraday_window(raw_ts, getattr(cfg, "intraday_signal_start", "09:45"), getattr(cfg, "intraday_signal_end", "14:30")):
-        _rej(rejections, "signal_window")
-        return res
+    in_window = _in_intraday_window(
+        raw_ts,
+        getattr(cfg, "intraday_signal_start", "09:45"),
+        getattr(cfg, "intraday_signal_end", "14:30"),
+    )
+    session_suffix = "" if in_window else " (After-Hrs)"
 
     avg_vol_20 = sum(vols15[-21:-1]) / 20.0 if len(vols15) >= 21 else 0.0
     vol_ratio = (float(last.get("volume", 0.0)) / avg_vol_20) if avg_vol_20 > 0 else 0.0
-    f_curr = ema20_15[-1]
-    s_curr = ema50_15[-1]
+    f_curr, s_curr = ema20_15[-1], ema50_15[-1]
     atr14 = atr_15[-1]
     adx14 = adx_15[-1] if adx_15 else 0.0
     gap_curr = calc_gap_pct(f_curr, s_curr)
-    gap_3ago = calc_gap_pct(ema20_15[-(cfg.intraday_approach_slope_bars + 1)], ema50_15[-(cfg.intraday_approach_slope_bars + 1)])
+    gap_3ago = calc_gap_pct(
+        ema20_15[-(cfg.intraday_approach_slope_bars + 1)],
+        ema50_15[-(cfg.intraday_approach_slope_bars + 1)],
+    )
     ext_ok = abs(close - f_curr) <= cfg.max_atr_from_ema20 * atr14
     h1_close = closes1h[-1]
     h1_ema50 = ema50_1h[-1]
     sig_time = raw_ts[:16].replace("T", " ")
     lookback = max(getattr(cfg, "cross_lookback_bars", 10), 10)
 
-    def _row(plan: Dict[str, Any], status_override: Optional[str] = None, bars_since: Optional[int] = None, vr: Optional[float] = None) -> Dict[str, Any]:
+    def _row(plan: Dict[str, Any], status_text: str, bars_since: Optional[int] = None, vr: Optional[float] = None) -> Dict[str, Any]:
         return {
             "symbol": symbol,
             "sector": sector,
@@ -837,57 +844,46 @@ def evaluate_intraday_all(
             "stop": plan.get("stop"),
             "target2R": plan.get("target2R"),
             "lotSize": lot_size if lot_size else None,
-            "margin": None,
-            "qty": plan.get("qty", 0),
-            "status": status_override or plan.get("status", "Watch"),
+            "status": f"{status_text}{session_suffix}",
             "signalTime": sig_time,
         }
 
-    watch_plan = {"entry": None, "stop": None, "target2R": None, "qty": 0}
+    def _cross_vol_ratio(cross_idx: int) -> float:
+        prev_20 = vols15[max(0, cross_idx - 20):cross_idx]
+        avg_v = (sum(prev_20) / len(prev_20)) if len(prev_20) >= 10 else 0.0
+        return (float(c15[cross_idx].get("volume", 0.0)) / avg_v) if avg_v > 0 else 0.0
 
-    cross_idx = _find_recent_cross(ema20_15, ema50_15, lookback, direction="golden")
-    if not nifty_ok_long:
-        _rej(rejections, "nifty_regime")
-    elif cross_idx is None:
-        _rej(rejections, "no_recent_cross")
-    elif f_curr <= s_curr:
-        _rej(rejections, "ema_not_above")
-    else:
-        bars_since = (len(c15) - 1) - cross_idx
-        cross_bar = c15[cross_idx]
-        cross_high = float(cross_bar["high"])
-        cross_low = float(cross_bar["low"])
-        invalidated = any(
-            float(b["high"]) > cross_high or float(b["low"]) < cross_low
-            for b in c15[cross_idx + 1:]
-        )
-        prev_20_vols = vols15[max(0, cross_idx - 20):cross_idx]
-        avg_vol_cross_20 = (sum(prev_20_vols) / len(prev_20_vols)) if len(prev_20_vols) == 20 else 0.0
-        cross_vol_ratio = (float(cross_bar.get("volume", 0.0)) / avg_vol_cross_20) if avg_vol_cross_20 > 0 else 0.0
+    watch_plan = {"entry": None, "stop": None, "target2R": None}
 
-        if invalidated:
-            _rej(rejections, "entry_or_stop_hit")
-        elif close <= vwap:
-            _rej(rejections, "vwap")
-        elif h1_close <= h1_ema50:
-            _rej(rejections, "h1_trend")
-        elif cross_vol_ratio <= cfg.min_vol_ratio:
-            _rej(rejections, "vol_ratio")
-        elif not ext_ok:
-            _rej(rejections, "extension")
-        else:
+    # Golden Cross (symmetric: stop-breach only + soft counter-trend tag)
+    g_back = _find_recent_cross(ema20_15, ema50_15, lookback, "golden")
+    if g_back is not None and f_curr > s_curr:
+        cross_idx = len(c15) - 1 - g_back
+        cross_low = float(c15[cross_idx]["low"])
+        stopped = any(float(b["low"]) < cross_low for b in c15[cross_idx + 1:])
+        cvr = _cross_vol_ratio(cross_idx)
+        if not stopped and close > vwap and h1_close > h1_ema50 and cvr > cfg.min_vol_ratio and ext_ok:
             plan = size_trade("LONG", float(last["high"]), float(last["low"]), atr14, capital, lot_size, use_futures=True, cfg=cfg)
-            res["golden"] = _row(plan, bars_since=bars_since, vr=cross_vol_ratio)
+            label = "Golden" if nifty_ok_long else "Golden (Counter)"
+            res["golden"] = _row(plan, label, bars_since=g_back, vr=cvr)
 
-    dc_idx = _find_recent_cross(ema20_15, ema50_15, lookback, direction="death")
-    if nifty_ok_short and dc_idx is not None and f_curr < s_curr and close < vwap and h1_close < h1_ema50 and vol_ratio > cfg.min_vol_ratio and ext_ok:
-        plan = size_trade("SHORT", float(last["high"]), float(last["low"]), atr14, capital, lot_size, use_futures=True, cfg=cfg)
-        res["death"] = _row(plan, bars_since=(len(c15) - 1) - dc_idx)
+    # Death Cross (symmetric: stop-breach only + soft counter-trend tag)
+    d_back = _find_recent_cross(ema20_15, ema50_15, lookback, "death")
+    if d_back is not None and f_curr < s_curr:
+        cross_idx = len(c15) - 1 - d_back
+        cross_high = float(c15[cross_idx]["high"])
+        stopped = any(float(b["high"]) > cross_high for b in c15[cross_idx + 1:])
+        cvr = _cross_vol_ratio(cross_idx)
+        if not stopped and close < vwap and h1_close < h1_ema50 and cvr > cfg.min_vol_ratio and ext_ok:
+            plan = size_trade("SHORT", float(last["high"]), float(last["low"]), atr14, capital, lot_size, use_futures=True, cfg=cfg)
+            label = "Death" if nifty_ok_short else "Death (Counter)"
+            res["death"] = _row(plan, label, bars_since=d_back, vr=cvr)
 
-    if nifty_ok_long and (-cfg.intraday_approach_gap_pct <= gap_curr <= 0.0) and gap_curr > gap_3ago and close > f_curr and close > vwap and h1_close > h1_ema50 and ext_ok:
-        res["approaching_golden"] = _row(watch_plan, "Watchlist")
-    if nifty_ok_short and (0.0 <= gap_curr <= cfg.intraday_approach_gap_pct) and gap_curr < gap_3ago and close < f_curr and close < vwap and h1_close < h1_ema50 and ext_ok:
-        res["approaching_death"] = _row(watch_plan, "Watchlist")
+    # Approaching Golden / Death (soft counter-trend tag)
+    if (-cfg.intraday_approach_gap_pct <= gap_curr < 0.0) and gap_curr > gap_3ago and close > f_curr and close > vwap and h1_close > h1_ema50 and ext_ok:
+        res["approaching_golden"] = _row(watch_plan, "Watch" if nifty_ok_long else "Watch (Counter)")
+    if (0.0 < gap_curr <= cfg.intraday_approach_gap_pct) and gap_curr < gap_3ago and close < f_curr and close < vwap and h1_close < h1_ema50 and ext_ok:
+        res["approaching_death"] = _row(watch_plan, "Watch" if nifty_ok_short else "Watch (Counter)")
 
     return res
 
@@ -984,6 +980,7 @@ def evaluate_swing_all(
     close = float(last["close"])
     f_curr, s_curr, t_curr = sma20[-1], sma50[-1], sma200[-1]
     gap_curr = ((f_curr - s_curr) / s_curr) * 100.0 if s_curr else 0.0
+    gap_prev = ((sma20[-2] - sma50[-2]) / sma50[-2]) * 100.0 if sma50[-2] else 0.0
     gap_3ago = ((sma20[-4] - sma50[-4]) / sma50[-4]) * 100.0 if sma50[-4] else 0.0
     avg_vol_20 = sum(vols[-21:-1]) / 20.0 if len(vols) >= 21 else 0.0
     vol_ratio = (vols[-1] / avg_vol_20) if avg_vol_20 > 0 else 0.0
@@ -992,22 +989,19 @@ def evaluate_swing_all(
     sig_time = str(last.get("date", last.get("time", "")))[:10]
     ref_date = dt.date.fromisoformat(sig_time)
 
-    # Balanced relative strength (3M vs Nifty)
+    # 3M relative strength kept for display/sorting (no asymmetric hard block)
     if len(closes) > cfg.rs_lookback_days:
         stock_ret_3m = ((close - closes[-(cfg.rs_lookback_days + 1)]) / closes[-(cfg.rs_lookback_days + 1)]) * 100.0
         rel_strength = stock_ret_3m - nifty_ret_3m
     else:
         rel_strength = 0.0
 
-    # Soft gates (moderate thresholds so setups pass reliably)
     adx_ok = adx14 > 12.0
-    vol_ok = True
-    rs_long_ok = rel_strength >= -2.0
-    rs_short_ok = rel_strength <= 2.0
     results_ok = not _is_results_blocked_soft(symbol, ref_date, results_dates, block_days=1)
     lookback = max(getattr(cfg, "cross_lookback_bars", 10), 10)
+    watch_plan = {"entry": None, "stop": None, "target2R": None}
 
-    def _row(status: str, bars_since: Optional[int] = None) -> Dict[str, Any]:
+    def _row(status: str, plan: Dict[str, Any], bars_since: Optional[int] = None) -> Dict[str, Any]:
         return {
             "symbol": symbol,
             "sector": sector,
@@ -1021,33 +1015,40 @@ def evaluate_swing_all(
             "atr14": round(atr14, 2),
             "relStrength": round(rel_strength, 2),
             "barsSinceCross": bars_since,
-            "entry": round(float(last["high"]), 2),
-            "stop": round(float(last["low"]), 2),
-            "target2R": None,
+            "entry": plan.get("entry"),
+            "stop": plan.get("stop"),
+            "target2R": plan.get("target2R"),
             "lotSize": lot_size if lot_size else None,
-            "margin": None,
-            "qty": 0,
             "status": status,
             "signalTime": sig_time,
         }
 
-    # Golden Cross (no hard Nifty block; soft tag if counter-trend)
+    # Golden Cross (above 200 DMA = confirmed; below 200 DMA = tagged Recovery / Rec/Fading)
     g_back = _find_recent_sma_cross(sma20, sma50, lookback=lookback, direction="golden")
-    if g_back is not None and f_curr > s_curr and close > t_curr and adx_ok and vol_ok and rs_long_ok and results_ok:
-        st = "Golden Cross" if nifty_ok_long else "Golden (Counter)"
-        res["golden"] = _row(st, bars_since=g_back)
+    if g_back is not None and f_curr > s_curr and adx_ok and results_ok:
+        plan = size_trade("LONG", float(last["high"]), float(last["low"]), atr14, capital, lot_size, use_futures=False, cfg=cfg)
+        if close > t_curr:
+            st = "Golden Cross" if nifty_ok_long else "Golden (Counter)"
+        elif g_back == 0 or gap_curr >= gap_prev:
+            st = "Golden (Recovery)"
+        else:
+            st = "Golden (Rec/Fading)"
+        res["golden"] = _row(st, plan, bars_since=g_back)
 
-    # Death Cross
+    # Death Cross (kept strict below 200 DMA; directional SHORT entry/stop/2R)
     d_back = _find_recent_sma_cross(sma20, sma50, lookback=lookback, direction="death")
-    if d_back is not None and f_curr < s_curr and close < t_curr and adx_ok and vol_ok and rs_short_ok and results_ok:
+    if d_back is not None and f_curr < s_curr and close < t_curr and adx_ok and results_ok:
+        plan = size_trade("SHORT", float(last["high"]), float(last["low"]), atr14, capital, lot_size, use_futures=True, cfg=cfg)
         st = "Death Cross" if nifty_ok_short else "Death (Counter)"
-        res["death"] = _row(st, bars_since=d_back)
+        res["death"] = _row(st, plan, bars_since=d_back)
 
-    # Approaching Golden / Death (20/50/200 DMA + soft RS)
-    if (-2.5 <= gap_curr < 0.0) and gap_curr > gap_3ago and close > t_curr and rs_long_ok and results_ok:
-        res["approaching_golden"] = _row("Watchlist")
+    # Approaching Golden (tag below-200-DMA setups as Recovery instead of hiding them)
+    if (-2.5 <= gap_curr < 0.0) and gap_curr > gap_3ago and results_ok:
+        st = "Watchlist" if close > t_curr else "Watch (Recovery)"
+        res["approaching_golden"] = _row(st, watch_plan)
 
-    if (0.0 < gap_curr <= 2.5) and gap_curr < gap_3ago and close < t_curr and rs_short_ok and results_ok:
-        res["approaching_death"] = _row("Watchlist")
+    # Approaching Death (kept strict below 200 DMA)
+    if (0.0 < gap_curr <= 2.5) and gap_curr < gap_3ago and close < t_curr and results_ok:
+        res["approaching_death"] = _row("Watchlist", watch_plan)
 
     return res

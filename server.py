@@ -2292,16 +2292,22 @@ def api_screener_swing_all(capital: float = 1000000.0, force: int = 0):
     except Exception as exc:
         return {"status": "error", "detail": f"Failed to fetch Nifty 50 regime data: {exc}"}
 
+    try:
+        lot_map = _get_fno_lot_map()
+    except Exception:
+        lot_map = {}
+
     buckets = {"golden": [], "death": [], "approaching_golden": [], "approaching_death": []}
     errors = 0
 
     def _scan(item):
-        lot = item.get("lot_size") or item.get("lotSize")
+        sym_key = (item.get("symbol") or "").strip().upper().replace("-EQ", "")
+        lot = item.get("lot_size") or item.get("lotSize") or lot_map.get(sym_key)
         try:
             lot = int(lot) if lot else None
         except Exception:
             lot = None
-        candles = _fetch_daily_ohlcv_v3(item["instrument_key"], tok, days_back=760)
+        candles = _fetch_daily_ohlcv_v3(item["instrument_key"], tok, days_back=460)
         return evaluate_swing_all(
             symbol=item["symbol"],
             candles=candles,
@@ -2312,7 +2318,7 @@ def api_screener_swing_all(capital: float = 1000000.0, force: int = 0):
             lot_size=lot,
         )
 
-    with _cf.ThreadPoolExecutor(max_workers=2) as ex:
+    with _cf.ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(_scan, item) for item in eqs]
         for fut in _cf.as_completed(futs):
             try:
@@ -2341,11 +2347,16 @@ def api_screener_swing_all(capital: float = 1000000.0, force: int = 0):
     _SCREENER_SWING_CACHE[cache_key] = {"ts": now, "data": payload}
     return payload
 
+
 @app.get("/api/screener/intraday")
 def api_screener_intraday(capital: float = 1000000.0, force: int = 0):
     import concurrent.futures as _cf, time as _t, datetime as _dt
     from screener_config import CFG
-    from screener_engine import calc_ema, evaluate_intraday_all, filter_completed_daily_candles
+    from screener_engine import (
+        calc_ema, calc_gap_pct, evaluate_intraday_all,
+        filter_completed_daily_candles, filter_completed_intraday_candles,
+        _find_recent_cross,
+    )
 
     tok = os.getenv("UPSTOX_ACCESS_TOKEN", "").strip()
     if not tok:
@@ -2375,16 +2386,41 @@ def api_screener_intraday(capital: float = 1000000.0, force: int = 0):
     except Exception as exc:
         return {"status": "error", "detail": f"Failed to fetch Nifty 50 regime data: {exc}"}
 
+    try:
+        lot_map = _get_fno_lot_map()
+    except Exception:
+        lot_map = {}
+
     buckets = {"golden": [], "death": [], "approaching_golden": [], "approaching_death": []}
     errors = 0
 
     def _scan(item):
-        lot = item.get("lot_size") or item.get("lotSize")
+        sym_key = (item.get("symbol") or "").strip().upper().replace("-EQ", "")
+        lot = item.get("lot_size") or item.get("lotSize") or lot_map.get(sym_key)
         try:
             lot = int(lot) if lot else None
         except Exception:
             lot = None
         c15 = _fetch_intraday_ohlcv_v3(item["instrument_key"], tok, "minutes", 15, days_back=15)
+        done15 = filter_completed_intraday_candles(c15, 15)
+        if len(done15) < 60:
+            return {"golden": None, "death": None, "approaching_golden": None, "approaching_death": None}
+        closes15 = [float(c["close"]) for c in done15]
+        e20 = calc_ema(closes15, CFG.ema_fast)
+        e50 = calc_ema(closes15, CFG.ema_slow)
+        if len(e50) < 5 or len(e20) < 5:
+            return {"golden": None, "death": None, "approaching_golden": None, "approaching_death": None}
+        m = min(len(e20), len(e50))
+        e20_a, e50_a = e20[-m:], e50[-m:]
+        lookback = max(getattr(CFG, "cross_lookback_bars", 10), 10)
+        gap = calc_gap_pct(e20_a[-1], e50_a[-1])
+        candidate = (
+            _find_recent_cross(e20_a, e50_a, lookback, "golden") is not None
+            or _find_recent_cross(e20_a, e50_a, lookback, "death") is not None
+            or abs(gap) <= CFG.intraday_approach_gap_pct
+        )
+        if not candidate:
+            return {"golden": None, "death": None, "approaching_golden": None, "approaching_death": None}
         c1h = _fetch_intraday_ohlcv_v3(item["instrument_key"], tok, "minutes", 60, days_back=60)
         return evaluate_intraday_all(
             symbol=item["symbol"],
@@ -2396,7 +2432,7 @@ def api_screener_intraday(capital: float = 1000000.0, force: int = 0):
             lot_size=lot,
         )
 
-    with _cf.ThreadPoolExecutor(max_workers=2) as ex:
+    with _cf.ThreadPoolExecutor(max_workers=6) as ex:
         futs = [ex.submit(_scan, item) for item in eqs]
         for fut in _cf.as_completed(futs):
             try:
@@ -2426,20 +2462,26 @@ def api_screener_intraday(capital: float = 1000000.0, force: int = 0):
     return payload
 
 
-# === PRINCIPAL FIX: SAFE, RATE-LIMITED, CACHED UPSTOX FETCHERS ===
+# === PRINCIPAL FIX: POOLED, RATE-LIMITED, CACHED UPSTOX FETCHERS ===
 import threading as _ge_threading
 import time as _ge_time
 import json as _ge_json
-import subprocess as _ge_sp
 import urllib.parse as _ge_up
 import datetime as _ge_dt
 from pathlib import Path as _GePath
+import requests as _ge_requests
+from requests.adapters import HTTPAdapter as _GeHTTPAdapter
 
 _GE_RATE_LOCK = _ge_threading.Lock()
+_GE_CACHE_LOCK = _ge_threading.Lock()
 _GE_LAST_CALL_TS = 0.0
-_GE_MIN_INTERVAL = 0.15  # ~6.6 req/sec global cap
+_GE_MIN_INTERVAL = float(os.getenv("GE_UPSTOX_MIN_INTERVAL", "0.06"))
 _GE_CANDLE_CACHE = {}    # key -> (ts, data)
 _GE_DISK_CACHE = _GePath("/tmp/gods_eye_screener_cache.json")
+
+_GE_SESSION = _ge_requests.Session()
+_GE_SESSION.mount("https://", _GeHTTPAdapter(pool_connections=16, pool_maxsize=16))
+
 
 class _UpstoxHTTPError(RuntimeError):
     def __init__(self, status: int, message: str, retry_after: str = ""):
@@ -2447,36 +2489,43 @@ class _UpstoxHTTPError(RuntimeError):
         self.status = status
         self.retry_after = retry_after
 
-def _ge_upstox_get_json(url: str, tok: str, timeout: int = 12):
-    global _GE_LAST_CALL_TS
-    with _GE_RATE_LOCK:
-        wait = _GE_MIN_INTERVAL - (_ge_time.monotonic() - _GE_LAST_CALL_TS)
-        if wait > 0:
-            _ge_time.sleep(wait)
-        _GE_LAST_CALL_TS = _ge_time.monotonic()
 
-    raw = _ge_sp.check_output(
-        [
-            "curl", "-sS", "--max-time", str(timeout),
-            "-w", "\n__HTTP_STATUS__:%{http_code}",
-            "-H", "Accept: application/json",
-            "-H", f"Authorization: Bearer {tok}",
-            url,
-        ],
-        text=True,
-        stderr=_ge_sp.DEVNULL,
-    )
-    body, _, code_str = raw.rpartition("\n__HTTP_STATUS__:")
-    status = int(code_str.strip()) if code_str.strip().isdigit() else 0
-    if status == 429:
-        raise _UpstoxHTTPError(429, "Upstox rate limit (HTTP 429). Wait a few minutes before rescanning.")
-    if status == 401:
-        raise _UpstoxHTTPError(401, "Upstox access token expired/unauthorized (HTTP 401).")
-    if status != 200:
-        raise _UpstoxHTTPError(status, f"Upstox HTTP {status}: {body[:160].strip()}")
-    if not body.strip().startswith("{"):
-        raise _UpstoxHTTPError(status, f"Upstox returned non-JSON response: {body[:160].strip()}")
-    return _ge_json.loads(body)
+def _ge_upstox_get_json(url: str, tok: str, timeout: int = 12, retries: int = 2):
+    global _GE_LAST_CALL_TS
+    headers = {"Accept": "application/json", "Authorization": f"Bearer {tok}"}
+    for attempt in range(retries + 1):
+        with _GE_RATE_LOCK:
+            wait = _GE_MIN_INTERVAL - (_ge_time.monotonic() - _GE_LAST_CALL_TS)
+            if wait > 0:
+                _ge_time.sleep(wait)
+            _GE_LAST_CALL_TS = _ge_time.monotonic()
+        try:
+            resp = _GE_SESSION.get(url, headers=headers, timeout=timeout)
+        except _ge_requests.RequestException as exc:
+            if attempt < retries:
+                _ge_time.sleep(0.4 * (attempt + 1))
+                continue
+            raise _UpstoxHTTPError(0, f"Upstox request failed: {exc}")
+
+        if resp.status_code == 429:
+            ra = resp.headers.get("Retry-After", "")
+            if attempt < retries:
+                try:
+                    sleep_s = min(5.0, max(0.5, float(ra)))
+                except ValueError:
+                    sleep_s = 1.0 * (attempt + 1)
+                _ge_time.sleep(sleep_s)
+                continue
+            raise _UpstoxHTTPError(429, "Upstox rate limit (HTTP 429). Wait briefly before rescanning.", ra)
+        if resp.status_code == 401:
+            raise _UpstoxHTTPError(401, "Upstox access token expired/unauthorized (HTTP 401).")
+        if resp.status_code != 200:
+            raise _UpstoxHTTPError(resp.status_code, f"Upstox HTTP {resp.status_code}: {resp.text[:160].strip()}")
+        try:
+            return resp.json()
+        except ValueError:
+            raise _UpstoxHTTPError(resp.status_code, f"Upstox returned non-JSON: {resp.text[:160].strip()}")
+
 
 def _ge_load_disk_cache():
     try:
@@ -2486,6 +2535,7 @@ def _ge_load_disk_cache():
         pass
     return {}
 
+
 def _ge_save_disk_cache(key: str, payload: dict):
     try:
         data = _ge_load_disk_cache()
@@ -2494,12 +2544,14 @@ def _ge_save_disk_cache(key: str, payload: dict):
     except Exception:
         pass
 
-def _fetch_daily_ohlcv_v3(ikey: str, tok: str, days_back: int = 420):
+
+def _fetch_daily_ohlcv_v3(ikey: str, tok: str, days_back: int = 460):
     now = _ge_time.time()
     ck = ("d", ikey, days_back)
-    hit = _GE_CANDLE_CACHE.get(ck)
-    if hit and (now - hit[0]) < 21600:  # 6h cache
-        return hit[1]
+    with _GE_CACHE_LOCK:
+        hit = _GE_CANDLE_CACHE.get(ck)
+        if hit and (now - hit[0]) < 21600:
+            return hit[1]
     ikey_enc = _ge_up.quote(ikey, safe="")
     today = _ge_dt.datetime.now(IST).date()
     from_dt = (today - _ge_dt.timedelta(days=days_back)).isoformat()
@@ -2507,28 +2559,30 @@ def _fetch_daily_ohlcv_v3(ikey: str, tok: str, days_back: int = 420):
     url = f"https://api.upstox.com/v3/historical-candle/{ikey_enc}/days/1/{to_dt}/{from_dt}"
     parsed = _ge_upstox_get_json(url, tok)
     rows = ((parsed.get("data") or {}).get("candles") or [])
-    out = []
-    for r in rows:
-        if len(r) < 5 or r[4] is None:
-            continue
-        out.append({
+    out = [
+        {
             "date": str(r[0])[:10],
             "open": float(r[1]),
             "high": float(r[2]),
             "low": float(r[3]),
             "close": float(r[4]),
             "volume": float(r[5]) if len(r) >= 6 and r[5] is not None else 0.0,
-        })
+        }
+        for r in rows if len(r) >= 5 and r[4] is not None
+    ]
     out.sort(key=lambda x: x["date"])
-    _GE_CANDLE_CACHE[ck] = (now, out)
+    with _GE_CACHE_LOCK:
+        _GE_CANDLE_CACHE[ck] = (now, out)
     return out
 
-def _fetch_intraday_ohlcv_v3(ikey: str, tok: str, unit: str, interval: int, days_back: int = 12):
+
+def _fetch_intraday_ohlcv_v3(ikey: str, tok: str, unit: str, interval: int, days_back: int = 15):
     now = _ge_time.time()
     ck = ("i", ikey, unit, interval, days_back)
-    hit = _GE_CANDLE_CACHE.get(ck)
-    if hit and (now - hit[0]) < 300:  # 5m cache
-        return hit[1]
+    with _GE_CACHE_LOCK:
+        hit = _GE_CANDLE_CACHE.get(ck)
+        if hit and (now - hit[0]) < 300:
+            return hit[1]
     ikey_enc = _ge_up.quote(ikey, safe="")
     today = _ge_dt.datetime.now(IST).date()
     from_dt = (today - _ge_dt.timedelta(days=days_back)).isoformat()
@@ -2536,23 +2590,21 @@ def _fetch_intraday_ohlcv_v3(ikey: str, tok: str, unit: str, interval: int, days
     url = f"https://api.upstox.com/v3/historical-candle/{ikey_enc}/{unit}/{interval}/{to_dt}/{from_dt}"
     parsed = _ge_upstox_get_json(url, tok)
     rows = ((parsed.get("data") or {}).get("candles") or [])
-    out = []
-    for r in rows:
-        if len(r) < 5 or r[4] is None:
-            continue
-        out.append({
+    out = [
+        {
             "time": str(r[0]),
             "open": float(r[1]),
             "high": float(r[2]),
             "low": float(r[3]),
             "close": float(r[4]),
             "volume": float(r[5]) if len(r) >= 6 and r[5] is not None else 0.0,
-        })
+        }
+        for r in rows if len(r) >= 5 and r[4] is not None
+    ]
     out.sort(key=lambda x: x["time"])
-    _GE_CANDLE_CACHE[ck] = (now, out)
+    with _GE_CACHE_LOCK:
+        _GE_CANDLE_CACHE[ck] = (now, out)
     return out
-
-
 
 
 # === F&O LOT SIZE ENDPOINT ===
