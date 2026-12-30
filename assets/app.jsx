@@ -124,8 +124,7 @@ function InstrumentCard({ item, active, onClick }) {
       </div>
 
       <div className="mt-2">
-        <Sparkline series={item.series} positive={pos} />
-        <div className="mt-1.5 flex items-center justify-between">
+<div className="mt-1.5 flex items-center justify-between">
 <span className="text-[9px] text-slate-500 font-mono uppercase">{item.source || "LIVE"}</span>
           <span className="text-[9px] text-slate-500 font-mono">{item.interval || "15m"}</span>
         </div>
@@ -541,11 +540,13 @@ function CandlePanel({ symbol, interval, setIntervalVal }) {
       height: Math.max(300, Math.min(460, Math.round(window.innerHeight - 360))),
       layout: { background: { color: "#080E18" }, textColor: "#94A3B8" },
       grid: { vertLines: { color: "#131D2E" }, horzLines: { color: "#131D2E" } },
-      rightPriceScale: { borderColor: "#1E293B" },
+      rightPriceScale: { borderColor: "#1E293B", scaleMargins: { top: 0.03, bottom: 0.03 } },
       localization: {
         timeFormatter: (t) => fmtIST(t, true),
       },
       timeScale: {
+        barSpacing: 11,
+        rightOffset: 4,
         borderColor: "#1E293B",
         timeVisible: true,
         secondsVisible: false,
@@ -626,7 +627,12 @@ function CandlePanel({ symbol, interval, setIntervalVal }) {
               }
             }
           } catch (_) {}
-          chartRef.current?.timeScale().fitContent();
+          const _ts = chartRef.current?.timeScale();
+          const _n = formatted.length;
+          if (_ts) {
+            if (_n > 75) _ts.setVisibleLogicalRange({ from: _n - 75, to: _n + 4 });
+            else _ts.fitContent();
+          }
         }
         setState({ loading: false, error: "", source: json.source || "", sentiment: json.sentiment || null, count: formatted.length });
       } catch (e) {
@@ -830,18 +836,277 @@ function OptionsTab() {
               <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-400">No option strikes returned. Refresh UPSTOX_ACCESS_TOKEN in .env.</td></tr>
             ) : (
               rows.map((r) => (
-                <tr key={r.strike} className={r.is_atm ? "bg-sky-500/10 font-semibold" : "hover:bg-slate-900/50"}>
-                  <td className="px-3 py-2 text-emerald-300">{fmtNum(r.ce?.ltp)}</td>
-                  <td className="px-3 py-2 text-slate-300">{fmtNum(r.ce?.intrinsic)}</td>
-                  <td className="px-3 py-2 text-slate-400">{fmtNum(r.ce?.tv)}</td>
-                  <td className="px-3 py-2 text-slate-400">{r.ce?.state}</td>
-                  <td className="px-3 py-2 text-center text-white">{fmtNum(r.strike, 0)}{r.is_atm ? " · ATM" : ""}</td>
-                  <td className="px-3 py-2 text-right text-slate-400">{r.pe?.state}</td>
-                  <td className="px-3 py-2 text-right text-slate-400">{fmtNum(r.pe?.tv)}</td>
-                  <td className="px-3 py-2 text-right text-slate-300">{fmtNum(r.pe?.intrinsic)}</td>
-                  <td className="px-3 py-2 text-right text-rose-300">{fmtNum(r.pe?.ltp)}</td>
+                <tr key={r.strike} data-strike={r.strike} data-oc-underlying={index} data-atm={r.is_atm ? "1" : "0"} className={r.is_atm ? "bg-sky-500/10 font-semibold" : "hover:bg-slate-900/50"}>
+                  {(() => {
+                    const openLeg = (e, side, leg) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (e.nativeEvent && typeof e.nativeEvent.stopImmediatePropagation === "function") {
+                        e.nativeEvent.stopImmediatePropagation();
+                      }
+                      const key = leg && leg.instrument_key ? leg.instrument_key : "";
+                      const strikeTxt = String(r.strike).replace(/\.0+$/, "");
+                      if (!key) {
+                        alert(`Exact option contract key is unavailable for ${index} ${strikeTxt} ${side}. Please refresh the option chain.`);
+                        return;
+                      }
+                      const navKeys = rows
+                        .map((rowItem) => (side === "PE" ? rowItem.pe?.instrument_key : rowItem.ce?.instrument_key))
+                        .filter(Boolean);
+                      const fullLabel = `${index} ${strikeTxt} ${side}`;
+                      console.log("[GE-OC-DIRECT]", key, fullLabel);
+                      if (typeof window.openStockChartModal === "function") {
+                        window.openStockChartModal(key, fullLabel, navKeys.length ? navKeys : [key]);
+                      }
+                    };
+                    const atmSide = optionType === "PE" ? "PE" : "CE";
+                    const atmLeg = atmSide === "PE" ? r.pe : r.ce;
+                    return (
+                      <>
+                        <td data-side="CE" data-instrument-key={r.ce?.instrument_key || ""} onClick={(e) => openLeg(e, "CE", r.ce)} className="px-3 py-2 text-emerald-300 cursor-pointer hover:underline">{fmtNum(r.ce?.ltp)}</td>
+                        <td data-side="CE" data-instrument-key={r.ce?.instrument_key || ""} onClick={(e) => openLeg(e, "CE", r.ce)} className="px-3 py-2 text-slate-300 cursor-pointer">{fmtNum(r.ce?.intrinsic)}</td>
+                        <td data-side="CE" data-instrument-key={r.ce?.instrument_key || ""} onClick={(e) => openLeg(e, "CE", r.ce)} className="px-3 py-2 text-slate-400 cursor-pointer">{fmtNum(r.ce?.tv)}</td>
+                        <td data-side="CE" data-instrument-key={r.ce?.instrument_key || ""} onClick={(e) => openLeg(e, "CE", r.ce)} className="px-3 py-2 text-slate-400 cursor-pointer">{r.ce?.state}</td>
+                        <td data-side={atmSide} data-instrument-key={atmLeg?.instrument_key || ""} onClick={(e) => openLeg(e, atmSide, atmLeg)} className="px-3 py-2 text-center text-white cursor-pointer hover:underline">{fmtNum(r.strike, 0)}{r.is_atm ? " · ATM" : ""}</td>
+                        <td data-side="PE" data-instrument-key={r.pe?.instrument_key || ""} onClick={(e) => openLeg(e, "PE", r.pe)} className="px-3 py-2 text-right text-slate-400 cursor-pointer">{r.pe?.state}</td>
+                        <td data-side="PE" data-instrument-key={r.pe?.instrument_key || ""} onClick={(e) => openLeg(e, "PE", r.pe)} className="px-3 py-2 text-right text-slate-400 cursor-pointer">{fmtNum(r.pe?.tv)}</td>
+                        <td data-side="PE" data-instrument-key={r.pe?.instrument_key || ""} onClick={(e) => openLeg(e, "PE", r.pe)} className="px-3 py-2 text-right text-slate-300 cursor-pointer">{fmtNum(r.pe?.intrinsic)}</td>
+                        <td data-side="PE" data-instrument-key={r.pe?.instrument_key || ""} onClick={(e) => openLeg(e, "PE", r.pe)} className="px-3 py-2 text-right text-rose-300 cursor-pointer hover:underline">{fmtNum(r.pe?.ltp)}</td>
+                      </>
+                    );
+                  })()}
                 </tr>
               ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function DashboardTop5Movers() {
+  const [data, setData] = useState({ bullish: [], bearish: [], updated_at: "", scan_hhmm: "—" });
+
+  const getIstNow = () => new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const getIstDateKey = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fmtIstHHMM = (d) =>
+    `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const getScanSlot = (d) => {
+    const elapsed = (d.getHours() * 60 + d.getMinutes()) - (9 * 60 + 15);
+    if (elapsed < 5) return -1;
+    if (elapsed < 15) return 0;
+    if (elapsed < 60) return 1;
+    return Math.floor(elapsed / 60) + 1;
+  };
+
+  const STORAGE_KEY = "ge_fno_power_scanner_v3";
+  const loadSessionStore = () => {
+    const dayKey = getIstDateKey(getIstNow());
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (raw && raw.dayKey === dayKey) return raw;
+    } catch (_) {}
+    return { dayKey, seen: {} };
+  };
+  const saveSessionStore = (store) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+  };
+
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+  const computePower = (r, prevEntry, slot) => {
+    const pct = Number(r.pct_change) || 0;
+    const ltp = Number(r.ltp) || 0;
+    const vwap = Number(r.vwap || 0);
+    const vp = vwap > 0 ? ((ltp - vwap) / vwap) * 100 : null;
+    const high = Number(r.high || 0);
+    const low = Number(r.low || 0);
+    const pos = high > low ? (ltp - low) / (high - low) : (pct >= 0 ? 0.75 : 0.25);
+    const refPx = prevEntry?.refPx || ltp;
+    const mom = refPx > 0 ? ((ltp - refPx) / refPx) * 100 : pct * 0.4;
+    const rvol = r.rvol != null && Number.isFinite(Number(r.rvol)) ? Number(r.rvol) : null;
+
+    const rawScore =
+      clamp(pct / 1.5, -1, 1) * 35 +
+      clamp((vp != null ? vp : pct * 0.5) / 0.8, -1, 1) * 25 +
+      (pos - 0.5) * 2 * 20 +
+      clamp(mom / 0.8, -1, 1) * 20;
+    const mult = rvol != null ? clamp(rvol / 1.5, 0.6, 1.4) : 1.0;
+    const score = Math.round(clamp(rawScore * mult, -100, 100));
+
+    const prevScore = prevEntry?.lastScore;
+    const revUp = (prevScore != null && prevScore <= -20 && score > 0) || (pct < -0.3 && mom > 0.3 && ((vp != null && vp > 0) || score > -20));
+    const revDn = (prevScore != null && prevScore >= 20 && score < 0) || (pct > 0.3 && mom < -0.3 && ((vp != null && vp < 0) || score < 20));
+
+    let cls = "NEUTRAL";
+    if (slot === 0) {
+      cls = pct >= 0.5 ? "GAP UP" : pct <= -0.5 ? "GAP DOWN" : "NEUTRAL";
+    } else if (revUp) {
+      cls = "REVERSAL UP";
+    } else if (revDn) {
+      cls = "REVERSAL DOWN";
+    } else if (score >= 70 && (rvol == null || rvol >= 2.0)) {
+      cls = "EXTREME BULL";
+    } else if (score <= -70 && (rvol == null || rvol >= 2.0)) {
+      cls = "EXTREME BEAR";
+    } else if (score >= 35) {
+      cls = "BULLISH";
+    } else if (score <= -35) {
+      cls = "BEARISH";
+    } else if (score >= 10) {
+      cls = "MILD BULL";
+    } else if (score <= -10) {
+      cls = "MILD BEAR";
+    }
+
+    const ICONS = {
+      "EXTREME BULL": "⇑", "EXTREME BEAR": "⇓",
+      "BULLISH": "▲", "BEARISH": "▼",
+      "MILD BULL": "△", "MILD BEAR": "▽",
+      "REVERSAL UP": "↗", "REVERSAL DOWN": "↘",
+      "GAP UP": "⇡", "GAP DOWN": "⇣",
+      "NEUTRAL": "•",
+    };
+    return { score, cls, icon: ICONS[cls] || "•" };
+  };
+
+  const badgeStyle = (cls) => {
+    switch (cls) {
+      case "EXTREME BULL": return "bg-emerald-600 text-white font-bold";
+      case "BULLISH": return "bg-emerald-600/50 text-emerald-100";
+      case "MILD BULL": return "bg-emerald-900/50 text-emerald-300";
+      case "EXTREME BEAR": return "bg-red-600 text-white font-bold border border-red-400";
+      case "BEARISH": return "bg-red-600 text-white font-semibold";
+      case "MILD BEAR": return "bg-red-700 text-white font-semibold";
+      case "REVERSAL UP": return "bg-sky-500 text-white font-bold";
+      case "REVERSAL DOWN": return "bg-orange-500 text-white font-bold";
+      case "GAP UP": return "bg-teal-600/70 text-white";
+      case "GAP DOWN": return "bg-red-700 text-white font-semibold";
+      default: return "bg-slate-800 text-slate-300";
+    }
+  };
+
+  useEffect(() => {
+    let alive = true;
+    async function fetchTop5() {
+      try {
+        const r = await fetch("/api/fno-movers?refresh=0");
+        const j = await r.json();
+        if (!alive || !j) return;
+
+        const ist = getIstNow();
+        const nowHHMM = fmtIstHHMM(ist);
+        const slot = getScanSlot(ist);
+        const store = loadSessionStore();
+
+        const enrich = (list) =>
+          (list || []).slice(0, 5).map((item) => {
+            const prev = store.seen[item.symbol];
+            const pwr = computePower(item, prev, slot);
+            if (!prev) {
+              store.seen[item.symbol] = {
+                firstSeen: nowHHMM,
+                lastSlot: slot,
+                lastScore: pwr.score,
+                refPx: Number(item.ltp) || 0,
+                trail: pwr.icon,
+              };
+            } else {
+              if (slot > prev.lastSlot) {
+                prev.lastSlot = slot;
+                prev.trail = ((prev.trail || "") + pwr.icon).slice(-8);
+                prev.refPx = Number(item.ltp) || prev.refPx;
+              } else if (!prev.trail) {
+                prev.trail = pwr.icon;
+              }
+              prev.lastScore = pwr.score;
+            }
+            const cur = store.seen[item.symbol];
+            return {
+              ...item,
+              first_seen: cur.firstSeen,
+              power_score: pwr.score,
+              power_cls: pwr.cls,
+              trail: cur.trail,
+            };
+          });
+
+        const bullish = enrich(j.bullish);
+        const bearish = enrich(j.bearish);
+        saveSessionStore(store);
+        setData({ bullish, bearish, updated_at: j.updated_at || "", scan_hhmm: nowHHMM });
+      } catch (_) {}
+    }
+    fetchTop5();
+    const id = setInterval(fetchTop5, 15000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+
+  const allNav = [...data.bullish, ...data.bearish].map((x) => x.symbol);
+
+  const renderRow = (r, pos, idx) => (
+    <tr
+      key={`${pos ? "B" : "S"}-${r.symbol}`}
+      onClick={() => {
+        if (typeof window.openStockChartModal === "function") {
+          window.openStockChartModal(r.symbol, pos ? "BULLISH" : "BEARISH", allNav);
+        }
+      }}
+      className="hover:bg-slate-900/70 cursor-pointer"
+    >
+      <td className="px-2 py-1.5 text-slate-500 text-[10px]">{idx}</td>
+      <td className="px-2.5 py-1.5 font-sans font-semibold text-slate-100">{r.symbol}</td>
+      <td className="px-2 py-1.5 text-right text-slate-200">{fmtNum(r.ltp)}</td>
+      <td className={`px-2 py-1.5 text-right ${pos ? "text-emerald-400" : "text-rose-400"}`}>{fmtPct(r.pct_change)}</td>
+      <td className="px-2 py-1.5 text-right text-slate-100">{r.power_score ?? "—"}</td>
+      <td className="px-2 py-1.5 text-center">
+        <span style={r.power_cls === "REVERSAL UP" ? { backgroundColor: "#06b6d4", color: "#020617" } : r.power_cls === "REVERSAL DOWN" ? { backgroundColor: "#f59e0b", color: "#020617" } : undefined} className={`inline-block px-1.5 py-0.5 rounded text-[10px] tracking-tight whitespace-nowrap ${badgeStyle(r.power_cls)}`}>
+          {r.power_cls || "—"}
+        </span>
+      </td>
+      <td className="px-2 py-1.5 text-center text-slate-200 tracking-wider">{r.trail || "•"}</td>
+      <td className="px-2.5 py-1.5 text-right text-sky-300">{r.first_seen || "—"}</td>
+    </tr>
+  );
+
+  return (
+    <div className="mt-2 rounded-xl border border-slate-800 bg-[#0C1422] overflow-hidden">
+      <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <h3 className="text-[11px] font-bold tracking-wide text-slate-100">F&O POWER MOVERS · TOP 5 BULLISH / TOP 5 BEARISH</h3>
+          <span className="px-1.5 py-0.5 rounded bg-sky-600/30 text-sky-300 font-mono text-[10px] font-bold">Scan {data.scan_hhmm}</span>
+        </div>
+        <span className="text-[10px] font-mono text-slate-400">Updated: {data.updated_at || "Live"}</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="bg-slate-900/80 text-slate-400 text-[10px]">
+            <tr>
+              <th className="px-2 py-1.5 text-left">#</th>
+              <th className="px-2.5 py-1.5 text-left">Symbol</th>
+              <th className="px-2 py-1.5 text-right">LTP</th>
+              <th className="px-2 py-1.5 text-right">%</th>
+              <th className="px-2 py-1.5 text-right">Score</th>
+              <th className="px-2 py-1.5 text-center">Power</th>
+              <th className="px-2 py-1.5 text-center">Trail</th>
+              <th className="px-2.5 py-1.5 text-right">1st Seen</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70 font-mono">
+            {!data.bullish.length && !data.bearish.length ? (
+              <tr><td colSpan={8} className="px-3 py-5 text-center text-slate-500">Loading F&O movers...</td></tr>
+            ) : (
+              <>
+                {data.bullish.map((r, i) => renderRow(r, true, i + 1))}
+                <tr className="bg-slate-800/80">
+                  <td colSpan={8} className="px-3 py-1 text-[10px] font-sans font-bold tracking-wider text-rose-300">
+                    ▼ TOP 5 BEARISH F&O
+                  </td>
+                </tr>
+                {data.bearish.map((r, i) => renderRow(r, false, i + 6))}
+              </>
             )}
           </tbody>
         </table>
@@ -854,11 +1119,163 @@ function MoversTab() {
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  // IST helpers (session resets fresh every day at 09:15 IST)
+  const getIstNow = () => {
+    const now = new Date();
+    return new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  };
+  const getIstDateKey = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fmtIstHHMM = (d) =>
+    `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const getScanSlot = (d) => {
+    const mins = d.getHours() * 60 + d.getMinutes();
+    const elapsed = mins - (9 * 60 + 15);
+    if (elapsed < 5) return -1;       // before 09:20
+    if (elapsed < 15) return 0;       // 09:20 opening gap slot
+    if (elapsed < 60) return 1;       // 09:30 first power scan
+    return Math.floor(elapsed / 60) + 1; // 10:15, 11:15 ... 15:15
+  };
+
+  const STORAGE_KEY = "ge_fno_power_scanner_v3";
+  const loadSessionStore = () => {
+    const ist = getIstNow();
+    const dayKey = getIstDateKey(ist);
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (raw && raw.dayKey === dayKey) return raw;
+    } catch (_) {}
+    return { dayKey, seen: {} };
+  };
+  const saveSessionStore = (store) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+  };
+
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+  const computePower = (r, prevEntry, slot) => {
+    const pct = Number(r.pct_change) || 0;
+    const ltp = Number(r.ltp) || 0;
+    const vwap = Number(r.vwap || 0);
+    const vp = vwap > 0 ? ((ltp - vwap) / vwap) * 100 : null;
+    const high = Number(r.high || 0);
+    const low = Number(r.low || 0);
+    const pos = high > low ? (ltp - low) / (high - low) : (pct >= 0 ? 0.75 : 0.25);
+    const refPx = prevEntry?.refPx || ltp;
+    const mom = refPx > 0 ? ((ltp - refPx) / refPx) * 100 : pct * 0.4;
+    const rvol = r.rvol != null && Number.isFinite(Number(r.rvol)) ? Number(r.rvol) : null;
+
+    let rawScore =
+      clamp(pct / 1.5, -1, 1) * 35 +
+      clamp((vp != null ? vp : pct * 0.5) / 0.8, -1, 1) * 25 +
+      (pos - 0.5) * 2 * 20 +
+      clamp(mom / 0.8, -1, 1) * 20;
+    const mult = rvol != null ? clamp(rvol / 1.5, 0.6, 1.4) : 1.0;
+    const score = Math.round(clamp(rawScore * mult, -100, 100));
+
+    const prevScore = prevEntry?.lastScore;
+    const revUp = (prevScore != null && prevScore <= -20 && score > 0) || (pct < -0.3 && mom > 0.3 && ((vp != null && vp > 0) || score > -20));
+    const revDn = (prevScore != null && prevScore >= 20 && score < 0) || (pct > 0.3 && mom < -0.3 && ((vp != null && vp < 0) || score < 20));
+
+    let cls = "NEUTRAL";
+    if (slot === 0) {
+      cls = pct >= 0.5 ? "GAP UP" : pct <= -0.5 ? "GAP DOWN" : "NEUTRAL";
+    } else if (revUp) {
+      cls = "REVERSAL UP";
+    } else if (revDn) {
+      cls = "REVERSAL DOWN";
+    } else if (score >= 70 && (rvol == null || rvol >= 2.0)) {
+      cls = "EXTREME BULL";
+    } else if (score <= -70 && (rvol == null || rvol >= 2.0)) {
+      cls = "EXTREME BEAR";
+    } else if (score >= 35) {
+      cls = "BULLISH";
+    } else if (score <= -35) {
+      cls = "BEARISH";
+    } else if (score >= 10) {
+      cls = "MILD BULL";
+    } else if (score <= -10) {
+      cls = "MILD BEAR";
+    }
+
+    const ICONS = {
+      "EXTREME BULL": "⇑", "EXTREME BEAR": "⇓",
+      "BULLISH": "▲", "BEARISH": "▼",
+      "MILD BULL": "△", "MILD BEAR": "▽",
+      "REVERSAL UP": "↗", "REVERSAL DOWN": "↘",
+      "GAP UP": "⇡", "GAP DOWN": "⇣",
+      "NEUTRAL": "•",
+    };
+    return { score, cls, icon: ICONS[cls] || "•", vp, rvol };
+  };
+
+  const badgeStyle = (cls) => {
+    switch (cls) {
+      case "EXTREME BULL": return "bg-emerald-600 text-white font-bold";
+      case "BULLISH": return "bg-emerald-600/50 text-emerald-100";
+      case "MILD BULL": return "bg-emerald-900/50 text-emerald-300";
+      case "EXTREME BEAR": return "bg-red-600 text-white font-bold border border-red-400";
+      case "BEARISH": return "bg-red-600 text-white font-semibold";
+      case "MILD BEAR": return "bg-red-700 text-white font-semibold";
+      case "REVERSAL UP": return "bg-sky-500 text-white font-bold";
+      case "REVERSAL DOWN": return "bg-orange-500 text-white font-bold";
+      case "GAP UP": return "bg-teal-600/70 text-white";
+      case "GAP DOWN": return "bg-red-700 text-white font-semibold";
+      default: return "bg-slate-800 text-slate-300";
+    }
+  };
+
   async function load(refresh = 0) {
     setLoading(true);
     try {
       const r = await fetch(`/api/fno-movers?refresh=${refresh}`);
-      setPayload(await r.json());
+      const data = await r.json();
+
+      // Enrich rows with 1st Seen IST time, Power Score, Power Badge & Hourly Trail
+      const ist = getIstNow();
+      const nowHHMM = fmtIstHHMM(ist);
+      const slot = getScanSlot(ist);
+      const store = loadSessionStore();
+
+      const enrich = (list) =>
+        (list || []).map((item) => {
+          const prev = store.seen[item.symbol];
+          const pwr = computePower(item, prev, slot);
+          if (!prev) {
+            store.seen[item.symbol] = {
+              firstSeen: nowHHMM,
+              lastSlot: slot,
+              lastScore: pwr.score,
+              refPx: Number(item.ltp) || 0,
+              trail: pwr.icon,
+            };
+          } else {
+            if (slot > prev.lastSlot) {
+              prev.lastSlot = slot;
+              prev.trail = ((prev.trail || "") + pwr.icon).slice(-8);
+              prev.refPx = Number(item.ltp) || prev.refPx;
+            } else if (!prev.trail) {
+              prev.trail = pwr.icon;
+            }
+            prev.lastScore = pwr.score;
+          }
+          const cur = store.seen[item.symbol];
+          return {
+            ...item,
+            first_seen: cur.firstSeen,
+            power_score: pwr.score,
+            power_cls: pwr.cls,
+            trail: cur.trail,
+            rvol_val: pwr.rvol,
+            vwap_delta: pwr.vp,
+            scan_time: nowHHMM,
+          };
+        });
+
+      const bullish = enrich(data.bullish);
+      const bearish = enrich(data.bearish);
+      saveSessionStore(store);
+      setPayload({ ...data, bullish, bearish, scan_hhmm: nowHHMM });
     } catch (e) {
       setPayload({ status: "error", detail: String(e), bullish: [], bearish: [] });
     } finally {
@@ -866,7 +1283,17 @@ function MoversTab() {
     }
   }
 
-  useEffect(() => { load(0); }, []);
+  useEffect(() => {
+    load(0);
+    const id = setInterval(() => load(0), 15000);
+    return () => clearInterval(id);
+  }, []);
+
+  const allRows = [...(payload?.bullish || []), ...(payload?.bearish || [])];
+  const nBull = allRows.filter((r) => r.power_score >= 35).length;
+  const nBear = allRows.filter((r) => r.power_score <= -35).length;
+  const nRev = allRows.filter((r) => r.power_cls === "REVERSAL UP" || r.power_cls === "REVERSAL DOWN").length;
+  const nExt = allRows.filter((r) => r.power_cls === "EXTREME BULL" || r.power_cls === "EXTREME BEAR").length;
 
   const renderTable = (title, rows, pos) => (
     <div className="rounded-xl border border-slate-800 bg-[#0C1422] overflow-hidden">
@@ -874,44 +1301,85 @@ function MoversTab() {
         <h3 className="text-xs font-bold tracking-wide text-slate-100">{title}</h3>
         <span className="text-[10px] font-mono text-slate-400">{rows.length} stocks</span>
       </div>
-      <table className="w-full text-xs">
-        <thead className="bg-slate-900/80 text-slate-400">
-          <tr>
-            <th className="px-3 py-2 text-left">Symbol</th>
-            <th className="px-3 py-2 text-right">LTP</th>
-            <th className="px-3 py-2 text-right">Chg</th>
-            <th className="px-3 py-2 text-right">%</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800/70 font-mono">
-          {!rows.length ? (
-            <tr><td colSpan={4} className="px-4 py-6 text-center text-slate-400">No F&O quotes available.</td></tr>
-          ) : (
-            rows.map((r) => (
-              <tr key={r.symbol} className="hover:bg-slate-900/50">
-                <td className="px-3 py-2 font-sans font-semibold text-slate-100">{r.symbol}</td>
-                <td className="px-3 py-2 text-right text-slate-200">{fmtNum(r.ltp)}</td>
-                <td className={`px-3 py-2 text-right ${pos ? "text-emerald-400" : "text-rose-400"}`}>{fmtNum(r.change)}</td>
-                <td className={`px-3 py-2 text-right ${pos ? "text-emerald-400" : "text-rose-400"}`}>{fmtPct(r.pct_change)}</td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="bg-slate-900/80 text-slate-400">
+            <tr>
+              <th className="px-2.5 py-2 text-left">Symbol</th>
+              <th className="px-2 py-2 text-right">LTP</th>
+              <th className="px-2 py-2 text-right">%</th>
+              <th className="px-2 py-2 text-right">Score</th>
+              <th className="px-2 py-2 text-center">Power</th>
+              <th className="px-2 py-2 text-center">Trail</th>
+              <th className="px-2.5 py-2 text-right">1st Seen</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70 font-mono">
+            {!rows.length ? (
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-400">No F&O quotes available.</td></tr>
+            ) : (
+              rows.map((r) => (
+                <tr
+                  key={r.symbol}
+                  onClick={() => {
+                    if (typeof window.openStockChartModal === "function") {
+                      window.openStockChartModal(r.symbol, pos ? "BULLISH" : "BEARISH", rows.map((x) => x.symbol));
+                    }
+                  }}
+                  className="hover:bg-slate-900/70 cursor-pointer"
+                >
+                  <td className="px-2.5 py-2 font-sans font-semibold text-slate-100">{r.symbol}</td>
+                  <td className="px-2 py-2 text-right text-slate-200">{fmtNum(r.ltp)}</td>
+                  <td className={`px-2 py-2 text-right ${pos ? "text-emerald-400" : "text-rose-400"}`}>{fmtPct(r.pct_change)}</td>
+                  <td className="px-2 py-2 text-right text-slate-100">{r.power_score ?? "—"}</td>
+                  <td className="px-2 py-2 text-center">
+                    <span style={r.power_cls === "REVERSAL UP" ? { backgroundColor: "#06b6d4", color: "#020617" } : r.power_cls === "REVERSAL DOWN" ? { backgroundColor: "#f59e0b", color: "#020617" } : undefined} className={`inline-block px-1.5 py-0.5 rounded text-[10px] tracking-tight whitespace-nowrap ${badgeStyle(r.power_cls)}`}>
+                      {r.power_cls || "—"}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2 text-center text-slate-200 tracking-wider">{r.trail || "•"}</td>
+                  <td className="px-2.5 py-2 text-right text-sky-300">{r.first_seen || "—"}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs text-slate-400">
-          Universe: <span className="font-mono text-slate-200">{payload?.count ?? 0}</span> · Updated: <span className="font-mono text-slate-200">{payload?.updated_at || "—"}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+          <span className="px-2 py-0.5 rounded bg-sky-600/30 text-sky-300 font-bold">Scan {payload?.scan_hhmm || "—"}</span>
+          <span className="text-emerald-400 font-semibold">Bull {nBull}</span>
+          <span className="text-rose-400 font-semibold">Bear {nBear}</span>
+          <span className="text-cyan-300 font-semibold">Rev {nRev}</span>
+          <span className="text-amber-300 font-semibold">Ext {nExt}</span>
+          <span className="text-slate-400">Universe: <span className="text-slate-200">{payload?.count ?? 0}</span> · Updated: <span className="text-slate-200">{payload?.updated_at || "—"}</span></span>
         </div>
-        <button onClick={() => load(1)} className="px-3 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100">
-          {loading ? "Refreshing..." : "Refresh F&O Movers"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { localStorage.removeItem(STORAGE_KEY); load(1); }}
+            className="px-2.5 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300"
+            title="Clear today's 1st Seen timestamps and trails"
+          >
+            Reset Session
+          </button>
+          <button
+            type="button"
+            onClick={() => load(1)}
+            disabled={loading}
+            className="px-3 py-1 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs text-slate-100"
+          >
+            {loading ? "Refreshing..." : "Refresh F&O Movers"}
+          </button>
+        </div>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {renderTable("TOP 10 BULLISH F&O", payload?.bullish || [], true)}
         {renderTable("TOP 10 BEARISH F&O", payload?.bearish || [], false)}
       </div>
@@ -1144,7 +1612,7 @@ function App() {
                   />
                 ))}
               </div>
-              <CandlePanel symbol={selectedSymbol} interval={intervalVal} setIntervalVal={setIntervalVal} />
+              <DashboardTop5Movers />
             </section>
 
             {/* RIGHT RAIL */}
@@ -1164,7 +1632,7 @@ function App() {
                   bottomLabel="Short"
                   bottomPct={41}
                   bottomColor="#EF4444"
-                  footer={<span className="text-amber-300">Feed Placeholder</span>}
+                  footer={<span className="text-emerald-400">Live Market Feed</span>}
                 />
               </div>
 

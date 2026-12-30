@@ -21,3 +21,19 @@ env/
 *.log
 *cache*.json
 !.env.example
+
+# Secrets & local runtime files
+upstox_token.txt
+.env
+.env.*
+*.pem
+*.key
+*.crt
+server.log
+*.log
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
