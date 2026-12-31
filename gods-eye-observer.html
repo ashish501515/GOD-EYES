@@ -4721,6 +4721,274 @@ console.log("[GODS EYE] Delegated open index chart:", sym, "->", key);
 })();
 </script>
 
+
+<style id="ge-top-flash-style">
+#geTopFlashBar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px 12px;
+  background: linear-gradient(90deg, rgba(8,16,30,0.98), rgba(13,26,46,0.98), rgba(8,16,30,0.98));
+  border-bottom: 1px solid rgba(56,189,248,0.28);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  color: #e2e8f0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#geTopFlashBar .ge-tf-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(14,165,233,0.18);
+  border: 1px solid rgba(56,189,248,0.5);
+  color: #7dd3fc;
+}
+#geTopFlashBar .ge-tf-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f8fafc;
+  text-decoration: none;
+  font-weight: 600;
+}
+#geTopFlashBar .ge-tf-link:hover { color: #38bdf8; text-decoration: underline; }
+#geTopFlashBar .ge-tf-meta {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  color: #94a3b8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#geTopFlashBar .ge-tf-btn {
+  flex: 0 0 auto;
+  background: rgba(30,41,59,0.9);
+  border: 1px solid rgba(71,85,105,0.8);
+  color: #cbd5e1;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-size: 10px;
+  cursor: pointer;
+}
+</style>
+
+<script id="ge-top-flash-news">
+(function () {
+  var BAR_ID = "geTopFlashBar";
+  var items = [];
+  var idx = 0;
+
+  function findAnchor() {
+    var hdr = document.querySelector("header");
+    if (hdr) return hdr;
+    var nodes = Array.from(document.querySelectorAll("div, nav"));
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var r = el.getBoundingClientRect();
+      var t = el.textContent || "";
+      if (r.top >= 0 && r.top < 120 && r.height >= 24 && r.height <= 120 && r.width >= window.innerWidth * 0.5) {
+        if (t.indexOf("F&O Movers") !== -1 || t.indexOf("Overall Market Sentiment") !== -1 || t.indexOf("Crossover Screener") !== -1) {
+          return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  function ensureBar() {
+    var bar = document.getElementById(BAR_ID);
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.id = BAR_ID;
+    var target = findAnchor();
+    if (target && target.parentElement) {
+      target.insertAdjacentElement("afterend", bar);
+    } else {
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    return bar;
+  }
+
+  function render() {
+    var bar = ensureBar();
+    if (!items.length) return;
+    var it = items[idx % items.length] || {};
+    var title = String(it.title || it.headline || "").trim();
+    if (!title) return;
+    var link = it.link || it.url || "#";
+    var src = it.source || "ET Stocks";
+    bar.style.display = "flex";
+    bar.innerHTML =
+      '<span class="ge-tf-badge">FLASH</span>'
+      + '<a class="ge-tf-link" href="' + link.replace(/"/g, "&quot;") + '" target="_blank" rel="noopener noreferrer">' + title.replace(/</g, "&lt;") + '</a>'
+      + '<span class="ge-tf-meta">' + src + ' · ' + ((idx % items.length) + 1) + '/' + items.length + '</span>'
+      + '<button type="button" class="ge-tf-btn" id="geTfPrev" title="Previous">&lsaquo;</button>'
+      + '<button type="button" class="ge-tf-btn" id="geTfNext" title="Next">&rsaquo;</button>';
+    var p = document.getElementById("geTfPrev");
+    var n = document.getElementById("geTfNext");
+    if (p) p.onclick = function () { idx = (idx - 1 + items.length) % items.length; render(); };
+    if (n) n.onclick = function () { idx = (idx + 1) % items.length; render(); };
+  }
+
+  async function loadNews() {
+    try {
+      var r = await fetch("/api/market-news?limit=8");
+      if (!r.ok) return;
+      var d = await r.json();
+      var list = (d && (d.items || d.articles || d.news)) || [];
+      if (Array.isArray(list) && list.length) {
+        items = list;
+        render();
+      }
+    } catch (_) {}
+  }
+
+  setTimeout(loadNews, 300);
+  setInterval(loadNews, 120000);
+  setInterval(function () { if (items.length > 1) { idx = (idx + 1) % items.length; render(); } }, 8000);
+})();
+</script>
+
+<style id="ge-premarket-range-style">
+#gePreMarketRangeBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px 12px;
+  background: linear-gradient(90deg, rgba(10,18,32,0.98), rgba(14,24,42,0.98), rgba(10,18,32,0.98));
+  border-bottom: 1px solid rgba(51,65,85,0.75);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  color: #e2e8f0;
+  z-index: 34;
+}
+.ge-pmr-title {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #38bdf8;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ge-pmr-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ge-pmr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: rgba(15,23,42,0.9);
+  border: 1px solid rgba(51,65,85,0.8);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ge-pmr-sym { font-weight: 800; color: #f8fafc; font-size: 10.5px; }
+.ge-pmr-rng { font-weight: 700; color: #34d399; font-size: 10.5px; }
+.ge-pmr-pts { color: #94a3b8; font-size: 9.5px; }
+.ge-pmr-meta { color: #64748b; font-size: 9.5px; white-space: nowrap; }
+</style>
+
+<script id="ge-premarket-range-script">
+(function () {
+  var BAR_ID = "gePreMarketRangeBar";
+  var SYMS = ["NIFTY", "BANKNIFTY", "SENSEX"];
+  var SQRT_252 = Math.sqrt(252);
+
+  function fmt(n) {
+    return Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  }
+
+  function extractPrice(snap, sym) {
+    var list = (snap && (snap.instruments || snap.markets || snap.data)) || [];
+    if (!Array.isArray(list)) return null;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i] || {};
+      var k = String(it.symbol || it.name || it.id || "").toUpperCase().replace(/\s+/g, "");
+      if (sym === "NIFTY" && (k === "NIFTY" || k === "NIFTY50")) return Number(it.prevClose || it.previousClose || it.price || it.ltp || 0) || null;
+      if (sym === "BANKNIFTY" && (k === "BANKNIFTY" || k === "NIFTYBANK")) return Number(it.prevClose || it.previousClose || it.price || it.ltp || 0) || null;
+      if (sym === "SENSEX" && k === "SENSEX") return Number(it.prevClose || it.previousClose || it.price || it.ltp || 0) || null;
+    }
+    return null;
+  }
+
+  function extractVix(snap) {
+    var list = (snap && (snap.instruments || snap.markets || snap.data)) || [];
+    if (!Array.isArray(list)) return 14.0;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i] || {};
+      var k = String(it.symbol || it.name || "").toUpperCase();
+      if (k.indexOf("VIX") !== -1) {
+        var v = Number(it.price || it.ltp || it.value || 0);
+        if (v > 5 && v < 80) return v;
+      }
+    }
+    return 14.0;
+  }
+
+  function ensureBar() {
+    var bar = document.getElementById(BAR_ID);
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.id = BAR_ID;
+    var flash = document.getElementById("geTopFlashBar");
+    if (flash && flash.parentElement) {
+      flash.insertAdjacentElement("afterend", bar);
+    } else {
+      var hdr = document.querySelector("header");
+      if (hdr && hdr.parentElement) hdr.insertAdjacentElement("afterend", bar);
+      else document.body.insertBefore(bar, document.body.firstChild);
+    }
+    return bar;
+  }
+
+  async function updateRanges() {
+    try {
+      var bar = ensureBar();
+      var r = await fetch("/api/market-snapshot");
+      if (!r.ok) return;
+      var snap = await r.json();
+      var vix = extractVix(snap);
+      var dailyPct = vix / SQRT_252;
+
+      var pills = SYMS.map(function (sym) {
+        var px = extractPrice(snap, sym);
+        if (!px) {
+          return '<span class="ge-pmr-pill"><span class="ge-pmr-sym">' + sym + '</span><span class="ge-pmr-pts">Loading…</span></span>';
+        }
+        var move = px * (dailyPct / 100);
+        var low = px - move;
+        var high = px + move;
+        return '<span class="ge-pmr-pill">'
+          + '<span class="ge-pmr-sym">' + sym + '</span>'
+          + '<span class="ge-pmr-rng">' + fmt(low) + ' – ' + fmt(high) + '</span>'
+          + '<span class="ge-pmr-pts">(&plusmn;' + fmt(move) + ' pts)</span>'
+          + '</span>';
+      }).join("");
+
+      bar.innerHTML =
+        '<span class="ge-pmr-title">Pre-Market Day Range (VIX ' + vix.toFixed(1) + ')</span>'
+        + '<div class="ge-pmr-items">' + pills + '</div>'
+        + '<span class="ge-pmr-meta">&plusmn;' + dailyPct.toFixed(2) + '% est. move</span>';
+    } catch (_) {}
+  }
+
+  setTimeout(updateRanges, 600);
+  setInterval(updateRanges, 60000);
+})();
+</script>
 </body></html>
 
 <script id="ge-token-manager-ui">
